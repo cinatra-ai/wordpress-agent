@@ -148,7 +148,7 @@ const READ_STEP_REST = {
   name: "Read the page",
   url: "{{CINATRA_BASE_URL}}/api/llm-bridge",
   http_method: "POST",
-  data: { agent_id: "wordpress-content-editor", agent_run_id: "{{ agent_run_id }}" },
+  data: { agent_id: "wordpress-agent", agent_run_id: "{{ agent_run_id }}" },
   inputs: [
     { title: "instanceId", type: "string" },
     { title: "postId", type: "string" },
