@@ -7,7 +7,6 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
 const parts = flow.$referenced_components;
 const { edit } = parts;
 const metadata = edit.metadata.cinatra;
-const input = (name) => edit.inputs.find(({ title }) => title === name);
 const instructions = (node) => [node.data?.system, node.data?.user].join("\n");
 
 const outgoing = (id) => flow.control_flow_connections.filter((edge) => edge.from_node.$component_ref === id);
@@ -56,27 +55,19 @@ test("the check compares proposed fields with the read and has no status of its 
   assert.equal(check.component_type, "PluginExtractNode");
   assert.equal(check.llm_config, null);
   assert.equal(parts.write_branch.component_type, "BranchingNode");
-  for (const key of ["postId", "instanceId", "instructions", "address", "postType", "status", "title", "content", "excerpt", "missingFields", "proposedFields"]) {
-    const proposal = key === "proposedFields";
-    assertSource(wrap.id, key, proposal ? "compose_change" : key === "instructions" ? "start" : "read_page");
+  for (const key of ["postId", "instanceId", "readPostId", "cinatra_run_id", "address", "postType", "status", "title", "content", "excerpt", "missingFields", "proposedFields"]) {
+    const start = ["instanceId", "postId", "cinatra_run_id"].includes(key);
+    assertSource(wrap.id, key, key === "proposedFields" ? "compose_change" : start ? "start" : "read_page",
+      key === "readPostId" ? "postId" : key);
     assert.deepEqual(wrap.inputs.find(({ title }) => title === key).default, ["title", "content", "excerpt", "proposedFields"].includes(key) ? undefined : key === "missingFields" ? ["status"] : "", `default for ${key}`);
     assert.ok(wrap.template.includes(`"${key}": {{ ${key} | tojson | replace('\`', '\\\\u0060') }}`), key);
   }
   assertSource(check.id, "text", wrap.id, "output");
   assertSource("write_branch", "verdict", check.id);
   assert.doesNotMatch(JSON.stringify(flow), /statusShown/);
-  assertSource("edit", "proposedFields", check.id);
-  assertSource("edit", "content", check.id, "contentBefore");
-  assertSource("edit", "excerpt", check.id, "excerptBefore");
-  const fields = check.outputs.find(({ title }) => title === "proposedFields");
-  assert.deepEqual(fields.default, [], "empty checked list by default");
-  assert.deepEqual(fields.json_schema.items, {
-    type: "object",
-    properties: { field: { type: "string" }, value: { type: "string" } },
-    required: ["field", "value"],
-    additionalProperties: false,
-  });
-  assert.deepEqual(input("proposedFields"), fields, "edit takes the checked list");
+  for (const key of ["instanceId", "argsJson"]) assertSource("edit", key, check.id);
+  assertSource("edit", "agent_run_id", "start", "cinatra_run_id");
+  for (const output of check.outputs) assert.ok(Object.hasOwn(output, "default"));
   const proposal = parts.compose_change.outputs.find(({ title }) => title === "proposedFields");
   assert.deepEqual(wrap.inputs.find(({ title }) => title === "proposedFields"),
     proposal, "the wrapper takes the proposal object");
@@ -111,50 +102,23 @@ test("the early messages use the read IDs and the page refusal matches the start
     prefix + `,"error":{"code":"page_editing_unsupported","message":"${sentence}"}}`);
 });
 
-test("edit declares exactly the WordPress tools it names and the package consumes both", () => {
-  const named = new Set(instructions(edit).match(/\bwordpress_site_\w+\b/g));
-  assert.deepEqual([...metadata.tools].sort(), ["wordpress_site_tool_call", "wordpress_site_tool_write"]);
-  assert.deepEqual(new Set(metadata.tools), named);
-  for (const tool of metadata.tools) {
-    assert.ok(pkg.cinatra.consumes.some(({ primitive }) => primitive === tool), tool);
-  }
-});
-
-test("only edit has publish rows and each row reads a matching input", () => {
-  assert.deepEqual(metadata.publishRows, [
-    { label: "Post", input: "title" },
-    { label: "Address", input: "address" },
-    {
-      kind: "list",
-      label: "Fields to write",
-      input: "proposedFields",
-      columns: [
-        { label: "Field", field: "field" },
-        { label: "New value", field: "value" },
-      ],
-    },
-  ]);
-  assertSource("edit", "address", "read_page");
-  assert.equal(input("address").default, "");
-  assert.ok(edit.data.user.includes("address: {{ address }}"));
-  for (const row of metadata.publishRows) {
-    assert.ok(!["instanceId", "postId"].includes(row.input), row.label);
-    const declaration = input(row.input);
-    assert.ok(declaration, row.input);
-    if (row.kind === "list") {
-      assert.equal(declaration.type, "array");
-      const { items } = declaration.json_schema;
-      assert.equal(items.type, "object");
-      for (const column of row.columns) {
-        assert.deepEqual(items.properties[column.field], { type: "string" });
-      }
-    } else {
-      assert.equal(declaration.type, "string");
-    }
-  }
-  for (const [id, node] of Object.entries(parts)) {
-    if (id !== "edit") assert.ok(!Object.hasOwn(node.metadata?.cinatra ?? {}, "publishRows"), id);
-  }
+test("only checked values reach the publishing tool", () => {
+  assert.deepEqual(edit.inputs.map(x => x.title).sort(), ["agent_run_id", "argsJson", "instanceId"]);
+  assert.deepEqual(flow.data_flow_connections.filter(e => e.destination_node.$component_ref === "edit")
+    .map(e => e.destination_input).sort(), ["agent_run_id", "argsJson", "instanceId"]);
+  assert.equal(edit.url, "{{CINATRA_BASE_URL}}/api/agents/passthrough");
+  assert.equal(edit.http_method, "POST");
+  assert.deepEqual(edit.data, {
+    tool: "wordpress_site_tool_write",
+    input: { instanceId: "{{ instanceId }}", toolName: "ewpa/update-post", argsJson: "{{ argsJson }}" },
+    agent_run_id: "{{ agent_run_id }}",
+  });
+  assert.deepEqual(metadata, {
+    riskClass: "write", requiresApproval: false, publishes: true, packageName: pkg.name,
+  });
+  assert.doesNotMatch(JSON.stringify(flow), /publishRows/);
+  assert.deepEqual(Object.values(parts).filter(n => n.data?.system || n.data?.cinatra_llm || n.llm_config)
+    .map(n => n.id).sort(), ["compose_change", "read_page"]);
 });
 
 test("other tool calls are read-only or explicitly unpublished", () => {

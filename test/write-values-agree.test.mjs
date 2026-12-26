@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 const flow = JSON.parse(readFileSync(new URL("../cinatra/oas.json", import.meta.url), "utf8"));
 const parts = flow.$referenced_components;
-const { read_page, write_check_wrap, write_check, write_branch, edit } = parts;
+const { read_page, write_check_wrap, write_check, write_branch } = parts;
 const programs = write_check.output_values;
 const query = "{" + Object.entries(programs).map(([k, p]) => `${k}: (\n${p}\n)`).join(",") + "}";
 
@@ -44,10 +44,9 @@ function render(values) {
 
 function prepare(input) {
   const sources = {
-    start: { instructions: input.instructions, cinatra_run_id: id },
-    read_page: outputs("read_page", input),
-    compose_change: outputs("compose_change", { proposedFields: input.proposedFields }),
-    file_page: { artifactId: id, representationRevisionId: id },
+    start: { postId: input.postId, instanceId: input.instanceId, cinatra_run_id: input.cinatra_run_id ?? id },
+    read_page: outputs("read_page", { ...input, postId: input.readPostId ?? input.postId, instanceId: "other" }),
+    compose_change: { ...outputs("compose_change", input), pageForm: input.pageForm },
   };
   const output = render(inputs("write_check_wrap", sources));
   assert.ok(!output.includes("`"));
@@ -82,29 +81,21 @@ const post = { postId: "42", instanceId: "wp", postType: "post", status: "draft"
   title: "Hours", content: "Monday", excerpt: "Open", instructions: "Update",
   proposedFields: { ...unchanged, title: "Times" } };
 const id = "x".repeat(64);
-const counted = { ...post, excerpt: "", artifactId: id, representationRevisionId: id,
-  agent_run_id: id, proposedFields: [{ field: "content", value: "" }] };
+const counted = { instanceId: post.instanceId, agent_run_id: id, argsJson: JSON.stringify({ post_id: 42, content: "" }) };
 const room = 65536 - Buffer.byteLength(JSON.stringify(counted));
 const limit = "é".repeat(Math.floor(room / 2)) + "x".repeat(room % 2);
 const below = limit.slice(1) + "x";
 const long = "x".repeat(70000);
 const url = "https://example.org/";
-const keep = "Never send `status`, whatever the status you read in Step 1 is (Rule 5).";
-const heading = [["Hours"]];
-const card = [...heading, ["title", "Times"]];
-const send = "Send each record's `value` unchanged as the argument named by `field`.";
-const stop = "If the check refuses the change, make no write.";
 const invalid = "The proposed change names a field twice or a field that cannot be changed, so nothing was saved.";
-const unread = ["refused", "The post could not be read, so no edit can be saved.", [], "refuses", stop];
-const malformed = ["refused", invalid, [], "refuses", stop];
-const blank = ["refused", "A field cannot be emptied by this agent, so nothing was saved.", [], "refuses", stop];
-const large = ["refused", "The change is too long to be released, so nothing was saved.", [], "refuses", stop];
-const same = ["no_change", "", [], "no change", "An empty `proposedFields` list means nothing needs to change."];
+const unread = ["refused", "The post could not be read, so no edit can be saved."];
+const malformed = ["refused", invalid];
+const blank = ["refused", "A field cannot be emptied by this agent, so nothing was saved."];
+const large = ["refused", "The change is too long to be released, so nothing was saved."];
+const same = ["no_change", ""];
 const title = { post_id: 42, title: "Times" };
-const write = ["write", "", card, title, send];
+const write = ["write", "", title];
 
-// Only proposed fields can change. IDs, type, status, address and read fields have no proposed counterpart.
-// Each row gives the input overrides, verdict, refusal, card cells, write answer and instruction.
 const cases = [
   ["post id missing", { postId: undefined }, ...unread],
   ["post id null", { postId: null }, ...unread],
@@ -120,8 +111,10 @@ const cases = [
   ["title with a line break outside", { proposedFields: { ...unchanged, title: "\nHours\n" } }, ...same],
   ["excerpt with a line break outside", { proposedFields: { ...unchanged, excerpt: "\nOpen\n" } }, ...same],
   ["content with a blank first line", { proposedFields: { ...unchanged, content: "\nTuesday" } }, "write", "",
-    [...heading, ["content", "\nTuesday"]], { post_id: 42, content: "\nTuesday" }, send],
-  ["post id positive", { postId: "007" }, "write", "", card, { ...title, post_id: 7 }, send],
+    { post_id: 42, content: "\nTuesday" }],
+  ["post id positive", { postId: "007", readPostId: "7" }, "write", "", { ...title, post_id: 7 }],
+  ["another post", { readPostId: "43" }, ...unread],
+  ["missing read id", { readPostId: "" }, ...unread],
   ["instance id missing", { instanceId: undefined }, ...unread],
   ["instance id null", { instanceId: null }, ...unread],
   ["instance id empty", { instanceId: "" }, ...unread],
@@ -133,24 +126,23 @@ const cases = [
   ["post type wrong type", { postType: 1 }, ...unread],
   ["post type unknown", { postType: "item" }, ...unread],
   ["post type page before other checks", { postType: "page", status: "", proposedFields: null },
-    "page", "", [], "refuses", "If `postType === \"page\"`, stop here and return the `page_editing_unsupported` ERROR RESULT (Rule 6)."],
+    "page", ""],
   ["status missing", { status: undefined }, ...unread],
   ["status null", { status: null }, ...unread],
-  ["status empty", { status: "" }, ...unread.slice(0, 4),
-    "If `status` is empty, the read step could not read the post: return the ERROR RESULT with `code: \"call_failed\"` (Step 4)."],
+  ["status empty", { status: "" }, ...unread],
   ["status spaces before proposal validation", { status: "  ", proposedFields: null }, ...unread],
   ["status wrong type", { status: 1 }, ...unread],
-  ["status draft", {}, "write", "", card, title, keep],
-  ["status pending", { status: "pending" }, "write", "", card, title, keep],
-  ["status private", { status: "private" }, "write", "", card, title, keep],
-  ["status future", { status: "future" }, "write", "", card, title, keep],
-  ["status of the site's own", { status: "unknown" }, "write", "", card, title, keep],
-  ["status publish", { status: "publish" }, "write", "", card, title, keep],
+  ["status draft", {}, ...write],
+  ["status pending", { status: "pending" }, ...write],
+  ["status private", { status: "private" }, ...write],
+  ["status future", { status: "future" }, ...write],
+  ["status of the site's own", { status: "unknown" }, ...write],
+  ["status publish", { status: "publish" }, ...write],
   ["address missing", { address: undefined }, ...write],
   ["address null", { address: null }, ...write],
   ["address empty", { address: "" }, ...write],
   ["address wrong type", { address: 1 }, ...write],
-  ["address present", { address: url }, "write", "", [["Hours"], [url], ...card.slice(1)], title, send],
+  ["address present", { address: url }, ...write],
   ["title spacing", { title: "Open today", proposedFields: { title: "Open  today" } }, ...same],
   ["read title spacing", { title: " Open  today ", proposedFields: { title: "Open today" } }, ...same],
   ["read excerpt spacing", { excerpt: " Open ", proposedFields: { excerpt: "Open" } }, ...same],
@@ -159,8 +151,7 @@ const cases = [
   ["empty before size", { proposedFields: { ...unchanged, title: "", content: long } }, ...blank],
   ["malformed before empty", { proposedFields: { title: "", slug: null } }, ...malformed],
   ["all changed", { proposedFields: { excerpt: " Closed  today ", content: "Tuesday", title: " New\t  hours " } },
-    "write", "", [...heading, ["title", "New hours"], ["content", "Tuesday"], ["excerpt", "Closed  today"]],
-    { post_id: 42, title: "New hours", content: "Tuesday", excerpt: "Closed  today" }, send],
+    "write", "", { post_id: 42, title: "New hours", content: "Tuesday", excerpt: "Closed  today" }],
   ["missingFields null", { missingFields: null }, ...unread],
   ["missingFields text", { missingFields: "title" }, ...unread],
   ["missingFields empty text", { missingFields: "" }, ...unread],
@@ -174,11 +165,12 @@ const cases = [
   ["proposedFields unknown key beside title", { proposedFields: { slug: "", title: "Times" } }, ...malformed],
   ["proposedFields empty object", { proposedFields: {} }, ...same],
   ["published post unchanged", { status: "publish", proposedFields: { title: null, content: null, excerpt: null } }, ...same],
-  ["content one byte below", { proposedFields: { content: below } }, "write", "", [...heading, ["content", below]], { post_id: 42, content: below }, send],
-  ["content at limit", { proposedFields: { content: limit } }, "write", "", [...heading, ["content", limit]], { post_id: 42, content: limit }, send],
+  ["content one byte below", { proposedFields: { content: below } }, "write", "", { post_id: 42, content: below }],
+  ["content at limit", { proposedFields: { content: limit } }, "write", "", { post_id: 42, content: limit }],
   ["content one byte above", { proposedFields: { content: limit + "x" } }, ...large],
   ["title changed with long content", { content: long }, ...write],
-  ["instructions too long", { instructions: long }, ...large],
+  ["instructions outside save", { instructions: long }, ...write],
+  ["instance id too long", { instanceId: long }, ...large],
 ];
 
 for (const field of names) {
@@ -193,12 +185,12 @@ for (const field of names) {
 
 for (const field of fields) {
   const propose = value => ({ proposedFields: { ...unchanged, [field]: value } });
-  const changed = value => ["write", "", [...heading, [field, value]], { post_id: 42, [field]: value }, send];
+  const changed = value => ["write", "", { post_id: 42, [field]: value }];
   const padded = " " + post[field] + " ";
   cases.push(
     [`${field} read null`, { [field]: null }, ...unread],
     [`${field} read wrong type`, { [field]: 1 }, ...unread],
-    [`${field} read empty`, { [field]: "" }, "write", "", field === "title" ? card.slice(1) : card, title, send],
+    [`${field} read empty`, { [field]: "" }, ...write],
     [`${field} unchanged`, propose(post[field]), ...same],
     [`${field} null`, propose(null), ...same],
     [`${field} key missing`, { proposedFields: Object.fromEntries(fields.filter(k => k !== field).map(k => [k, null])) }, ...same],
@@ -222,13 +214,12 @@ function impossibleRead(input) {
     || !["post", "", "page"].includes(input.postType);
 }
 
-for (const [name, overrides, verdict, refusal, rows, answer, sentence] of cases) {
+for (const [name, overrides, verdict, refusal, answer] of cases) {
   const input = { ...post, missingFields: [], ...overrides };
   const note = impossibleRead(input)
     ? verdict === "refused" ? " (not possible through the read step; the check still refuses)"
       : " (not possible through the read step)" : "";
-  const scope = verdict === "write" ? "proves the records and the instructions, not what the model sends" : verdict;
-  test(`${name}${note} - ${scope}`, () => {
+  test(`${name}${note} - ${verdict}`, () => {
     const { sources, text } = prepare(input);
     const result = run(text);
     assert.equal(result.status, 0, result.stderr);
@@ -240,36 +231,26 @@ for (const [name, overrides, verdict, refusal, rows, answer, sentence] of cases)
     const target = next(branch.verdict);
     assert.equal(target, { write: "file_page", page: "refuse_page", refused: "refuse_proposal", no_change: "emit_no_change" }[verdict]);
     assert.equal(target === "file_page", typeof answer === "object");
-    assert.ok(edit.data.system.includes(sentence), sentence);
-
     const values = inputs("edit", sources);
-    const drawn = target !== "file_page" ? [] : edit.metadata.cinatra.publishRows.flatMap(row => {
-      const value = values[row.input];
-      if (row.kind === "list") return value.map(record => row.columns.map(c => record[c.field]));
-      return typeof value === "string" && value !== "" ? [[value]] : [];
-    });
-    assert.deepEqual(drawn, rows);
-    assert.ok(drawn.flat().every(cell => typeof cell === "string" && cell.length > 0));
-    assert.equal(values.content, Object.hasOwn(answer, "content") ? input.content : "");
-    assert.equal(values.excerpt, Object.hasOwn(answer, "excerpt") ? input.excerpt : "");
-    if (target !== "file_page") return assert.deepEqual(values.proposedFields, []);
-    assert.ok(edit.data.system.includes(send));
-    assert.ok(edit.data.system.includes("Omit a field without a record."));
-    assert.ok(edit.data.system.includes("Never pass an empty string for `content`, `excerpt` or `title`."));
-    assert.deepEqual(values.proposedFields, fields.filter(k => Object.hasOwn(answer, k))
-      .map(field => ({ field, value: answer[field] })));
-    const args = { post_id: Number(values.postId), ...Object.fromEntries(
-      values.proposedFields.map(r => [r.field, r.value])) };
-    assert.deepEqual(args, answer);
+    if (!answer) {
+      assert.equal(values.argsJson, "");
+      assert.deepEqual(checked.pages, []);
+      assert.deepEqual(checked.changes, []);
+      assert.equal(checked.proposalId, "");
+      return;
+    }
+    assert.equal(values.instanceId, input.instanceId);
+    assert.deepEqual(JSON.parse(values.argsJson), answer);
+    assert.deepEqual(checked.changes, fields.filter(k => Object.hasOwn(answer, k))
+      .map(field => ({ field, before: input[field], after: answer[field] })));
+    assert.equal(checked.proposalId, `wp-${input.postId}-xxxxxxxx`);
+    assert.equal(checked.pages.length, 1);
+    const page = JSON.parse(checked.pages[0].content);
+    assert.equal(page.page.address, input.address === url ? url : null);
+    assert.equal(checked.pages[0].title, input.title || input.postId);
+    assert.deepEqual([...new Set(page.excerpts.map(e => e.region))], checked.changes.map(c => c.field));
   });
 }
-
-test("no text of the write step orders a change of the status", () => {
-  const texts = edit.data.system + edit.data.user;
-  assert.doesNotMatch(texts, /demot|status: "|"field": "status"|status\?/i);
-  assert.ok(texts.includes("A published post stays published and the change is live at once. A draft stays a draft, and every other status stays too."));
-  assert.ok(texts.includes("`args: { post_id, title?, content?, excerpt? }`"));
-});
 
 test("a text or a proposal that no step hands over has no default, so it is never taken as empty", () => {
   for (const name of [...fields, "proposedFields"]) {
@@ -291,7 +272,7 @@ test("the byte count includes every input edge into edit", () => {
   sources.write_check = outputs("write_check", checked);
   assert.equal(next(inputs("write_branch", sources).verdict), "file_page");
   assert.deepEqual(payload, inputs("edit", sources));
-  assert.deepEqual(payload, { ...counted, proposedFields: [{ field: "content", value: limit }] });
+  assert.deepEqual(payload, { ...counted, argsJson: JSON.stringify({ post_id: 42, content: limit }) });
 });
 
 test("non-JSON text gives no output and defaults to refusal with a sentence", () => {
@@ -299,7 +280,32 @@ test("non-JSON text gives no output and defaults to refusal with a sentence", ()
   assert.notEqual(result.status, 0);
   assert.equal(result.stdout, "");
   const defaults = Object.fromEntries(write_check.outputs.map(o => [o.title, o.default]));
-  assert.deepEqual(defaults, { verdict: "", refusal: invalid, proposedFields: [], contentBefore: "", excerptBefore: "" });
+  assert.deepEqual(defaults, { verdict: "", refusal: invalid, argsJson: "", instanceId: "", pages: [], changes: [], proposalId: "" });
   assert.equal(next(defaults.verdict), "refuse_proposal");
   assert.equal(next("unknown"), "refuse_proposal");
+});
+
+test("the filed words come from the save arguments even if the model describes a different change", () => {
+  const proposedFields = {
+    title: "  New   hours  ", content: "<p>Open <b>Monday</b> &amp; Friday</p>", excerpt: "  Come  in  ",
+  };
+  const pageForm = { excerpts: fields.map(region => ({ region, proposed: "Closed" })) };
+  const { sources, text } = prepare({
+    ...post, proposedFields, pageForm, missingFields: [], cinatra_run_id: "A-b.12-CD3456",
+  });
+  assert.doesNotMatch(text, /Closed/);
+  const result = run(text);
+  assert.equal(result.status, 0, result.stderr);
+  sources.write_check = outputs("write_check", JSON.parse(result.stdout));
+  assert.equal(sources.write_check.proposalId, "wp-42-ab12cd34");
+  const args = JSON.parse(inputs("edit", sources).argsJson);
+  assert.deepEqual(args, { post_id: 42, title: "New hours", content: proposedFields.content, excerpt: "Come  in" });
+  const { pages } = inputs("file_page", sources);
+  assert.equal(pages.length, 1);
+  const form = JSON.parse(pages[0].content);
+  const words = s => s.replace(/<[^>]+>/g, " ").replaceAll("&amp;", "&").trim().replace(/\s+/g, " ");
+  assert.deepEqual(form.excerpts, fields.map(region => ({
+    region, position: 0, kind: region === "title" ? "heading" : "paragraph",
+    level: region === "title" ? 1 : null, published: post[region], proposed: words(args[region]),
+  })));
 });

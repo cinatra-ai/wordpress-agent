@@ -19,8 +19,8 @@
 // rule for a failed envelope or for missing content, empty the code after a
 // failure, invert a condition or tell the step to go on; the rest of the step
 // (name, inputs, outputs and their schemas, metadata) is pinned too, the
-// step's data holds no other key, and no step but the write step (which
-// answers its own codes of the same names, and runs only after the read)
+// step's data holds no other key, and no step but the save result step (which
+// reports call_failed, and runs only after the read)
 // names those codes; R2 the read step lists no completed code and no model
 // step lists a code the read step answers; R3 every step after the read, the
 // review, write, output and end steps among them, is reached only through the
@@ -53,8 +53,8 @@ const parts = oas.$referenced_components ?? {};
 
 const LLM_BRIDGE_PATH = "/api/llm-bridge";
 const READ = "read_page";
-// The write step answers its own codes of the same names; it runs only after the read (R3).
-const WRITE = "edit";
+// The save result step reports call_failed; it runs only after the read (R3).
+const WRITE = "write_result";
 // The read step's failure codes, and any spelling of them (a space, hyphen or underscore between the words).
 const FAILURE_CODES = ["unsupported_post_type", "call_failed"];
 const NAMES_A_FAILURE_CODE = /unsupported[\s_-]*post[\s_-]*type|call[\s_-]*failed/i;
@@ -96,7 +96,7 @@ const READ_SYSTEM = [
   "",
   "## How you reach WordPress",
   "",
-  "You do not have any `wordpress_post_*` tools. You have exactly one WordPress call primitive, `wordpress_site_tool_call`, which forwards a `toolName` + `args` to the connected site's own MCP ability catalog and returns that ability's raw response UNCHANGED \u2014 an envelope shaped `{ \"success\": boolean, \"data\": {...} }` on success. You also have `wordpress_site_tools_list` to discover the site's catalog, but for this step you never need it \u2014 the two abilities below are always the right ones.",
+  "You do not have any `wordpress_post_*` tools. You have exactly one WordPress call primitive, `wordpress_site_tool_call`, which forwards a `toolName` + `args` to the connected site's own MCP ability catalog and returns that ability's raw response UNCHANGED \u2014 an envelope shaped `{ \"success\": boolean, \"data\": {...} }` on success.",
   "",
   "Call these two abilities, always via `wordpress_site_tool_call` with `instanceId` (from the inputs), `toolName`, and `args`:",
   "- `ewpa/get-post` \u2014 read a post by id. `args: { post_id: <number> }`",
@@ -125,9 +125,9 @@ const READ_SYSTEM = [
   "",
   "## The result",
   "",
-  "Return `postId`, `instanceId` and `postType` as given. Return `title`, `content`, `excerpt`, `status` and `address` per Rule 3. List absent or hidden fields only in `missingFields` and put '' in their text outputs. Return `missingFields` as `[]` on a complete or failed read. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
+  "Return `instanceId` and `postType` as given. On success, return the id from Rule 3 as the string `postId`, or '' if absent. On failure, return the requested `postId`. Return `title`, `content`, `excerpt`, `status` and `address` per Rule 3. List absent or hidden fields only in `missingFields` and put '' in their text outputs. Return `missingFields` as `[]` on a complete or failed read. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
 ].join("\n");
-const READ_SYSTEM_SHA256 = "c1dcb9b1649b3cafea72901305d01d4150cafee904ce3c94ee0a73f238bdb6f4";
+const READ_SYSTEM_SHA256 = "887c64c9827c1dea3c90cda0fd67a00407ecc6042d50442bc16525cacdd5187d";
 const READ_USER = [
   "Read the WordPress post now and fill the declared output fields.",
   "Inputs:",
@@ -252,12 +252,12 @@ test("R1: the read step assigns each failure code to its failure condition, by i
     2,
     "unsupported_post_type occurs twice in the read step's instructions, in Step 0 and in the assignment",
   );
-  // No step but the read and write steps, and nothing outside the steps, names the read step's failure codes.
+  // No step but the read and save result steps, and nothing outside the steps, names the read step's failure codes.
   const elsewhere = stringsOf({ ...oas, $referenced_components: { ...parts, [READ]: undefined, [WRITE]: undefined } }, "")
     .filter(([, value]) => NAMES_A_FAILURE_CODE.test(value))
     .map(([at]) => at);
-  assert.deepEqual(elsewhere, [], "no text outside the read and write steps names unsupported_post_type or call_failed");
-  assert.ok(parts[WRITE], "the write step keeps its id");
+  assert.deepEqual(elsewhere, [], "no text outside the read and save result steps names unsupported_post_type or call_failed");
+  assert.ok(parts[WRITE], "the save result step keeps its id");
 });
 
 

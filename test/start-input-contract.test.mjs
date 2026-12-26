@@ -56,10 +56,10 @@ for (const [title, value] of Object.entries(defaults)) {
 test("the default post type follows the existing read/edit branch; the write never changes the status", () => {
   const { read_page, edit } = flow.$referenced_components;
   assert.match(read_page.data.system, /Only unset\/`"post"` \(full edit support\)/);
-  assert.match(edit.data.system, /postType === "post".*\(the default\)/);
-  assert.match(edit.data.system, /never send `status` in `args`/);
+  assert.ok(flow.$referenced_components.write_check.output_values.verdict.includes('.postType != "" and .postType != "post"'));
+  assert.doesNotMatch(JSON.stringify(edit), /status/);
   const status = flow.data_flow_connections.find((edge) =>
-    edge.destination_node.$component_ref === "edit" && edge.destination_input === "status");
+    edge.destination_node.$component_ref === "write_check_wrap" && edge.destination_input === "status");
   assert.equal(status.source_node.$component_ref, "read_page");
   assert.equal(status.source_output, "status");
 });

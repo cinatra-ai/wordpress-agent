@@ -1,12 +1,4 @@
-// cinatra-ai/cinatra#3862 — the agent reads the page, files the page snapshot
-// with the published and the proposed words, the application reviews it, and
-// the write step follows the review.
-//
-// Eight arms: S1 the flow's paths; S2 the read step; S3 the compose step and
-// the form it answers; S4 the filing step and the package manifest; S5 the
-// review step and the step that names the filed snapshot to it; S6 the write
-// step; S7 no module in the pack; S8 the end node.
-
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -23,9 +15,6 @@ const SNAPSHOT_EXTENSION = "@cinatra-ai/website-artifacts";
 const SNAPSHOT_TYPE = "@cinatra-ai/website-artifacts:page-snapshot";
 const LLM_BRIDGE_PATH = "/api/llm-bridge";
 const GATE = "page_review_gate";
-const EXAMPLE_BEGIN = "BEGIN EXAMPLE FORM";
-const EXAMPLE_END = "END EXAMPLE FORM";
-
 const BEFORE_BRANCH = [
   "start",
   "read_page",
@@ -36,7 +25,7 @@ const BEFORE_BRANCH = [
 ];
 const STEPS = [
   ...BEFORE_BRANCH, "emit_no_change", "refuse_page", "page_refused", "refuse_proposal", "proposal_refused",
-  "file_page", "gather_page_review", GATE, "edit", "emit_output", "end",
+  "file_page", GATE, "edit", "write_result_wrap", "write_result", "emit_output", "end",
 ];
 const RUN_OUTPUTS = ["postId", "instanceId", "proposalId", "changeSetId", "changes", "error"];
 
@@ -56,7 +45,6 @@ const members = (declaration) => {
   const map = declaration?.properties ?? declaration?.json_schema?.properties;
   return map && typeof map === "object" ? map : null;
 };
-const items = (declaration) => declaration?.items ?? declaration?.json_schema?.items;
 const assertEdgeFrom = (node, input, source, output) => {
   const edge = edgeInto(node, input);
   assert.ok(edge, `${node}.${input} is edge-sourced`);
@@ -69,8 +57,8 @@ const assertBridgeNode = (id) => {
   assert.equal(node.component_type, "ApiNode");
   assert.ok(node.url.endsWith(LLM_BRIDGE_PATH), `${id} is a bridge step`);
   assert.equal(node.http_method, "POST");
-  assert.equal(node.data.agent_id, parts.edit.data.agent_id);
-  assert.deepEqual(node.data.cinatra_llm, parts.edit.data.cinatra_llm);
+  assert.equal(node.data.agent_id, "wordpress-agent");
+  assert.deepEqual(node.data.cinatra_llm, parts.read_page.data.cinatra_llm);
   assert.equal(node.data.agent_run_id, "{{ agent_run_id }}");
   assert.ok(titles(node.inputs).includes("agent_run_id"), `${id} declares agent_run_id`);
   assert.equal(node.metadata.cinatra.riskClass, "read_only");
@@ -81,7 +69,7 @@ const assertBridgeNode = (id) => {
 
 // A COPY, as plain JavaScript, of `framableAddress` and `parseCmsPage` from
 // src/cms-page-model.ts of @cinatra-ai/cms-snapshot-artifact at commit
-// 1fc58a05c93c4d1c431110b00f18dbdf9a9d4216 — the display's own reading of the
+// 1fc58a05c93c4d1c431110b00f18dbdf9a9d4216 - the display's own reading of the
 // form this flow files.
 const CMS_PAGE_FORM_MARKER = "cinatraCmsPage";
 const CMS_PAGE_FORM_VERSION = 1;
@@ -170,9 +158,9 @@ const WORDPRESS_FIXTURE_FORM = {
   cinatraCmsPage: 1,
   system: "wordpress",
   page: {
-    title: "Pricing — 2026 plans",
-    address: "https://acme.example/pricing",
-    cmsAddress: "https://acme.example/wp-admin/post.php?post=42&action=edit",
+    title: "Pricing - 2026 plans",
+    address: "https://example.org/pricing",
+    cmsAddress: "https://example.org/wp-admin/post.php?post=42&action=edit",
   },
   readAt: "2026-09-29T10:00:00.000Z",
   excerpts: [
@@ -182,7 +170,7 @@ const WORDPRESS_FIXTURE_FORM = {
       kind: "heading",
       level: 1,
       published: "Pricing that grows with you",
-      proposed: "Pricing — 2026 plans",
+      proposed: "Pricing - 2026 plans",
     },
     {
       region: "content",
@@ -195,8 +183,8 @@ const WORDPRESS_FIXTURE_FORM = {
       region: "content",
       position: 5,
       kind: "list-item",
-      published: "Team — 35 per seat",
-      proposed: "Team — 39 per seat",
+      published: "Team - 35 per seat",
+      proposed: "Team - 39 per seat",
     },
   ],
 };
@@ -221,10 +209,11 @@ test("S1: the flow checks changes before page review", () => {
       ["refuse_proposal", "proposal_refused"],
       ["proposal_refused", "end"],
       ["write_branch", "file_page"],
-      ["file_page", "gather_page_review"],
-      ["gather_page_review", GATE],
+      ["file_page", GATE],
       [GATE, "edit"],
-      ["edit", "emit_output"],
+      ["edit", "write_result_wrap"],
+      ["write_result_wrap", "write_result"],
+      ["write_result", "emit_output"],
       ["emit_output", "end"],
     ],
     "all control edges, in order",
@@ -261,12 +250,11 @@ test("S2: the read step reads the page and writes nothing", () => {
   assertEdgeFrom("read_page", "agent_run_id", "start", "cinatra_run_id");
 });
 
-test("S3: the compose step answers the proposed fields and the page form the display reads", () => {
+test("S3: the compose step answers the proposed fields only", () => {
   const node = assertBridgeNode("compose_change");
   assert.deepEqual(node.data.toolbox_ids, [], "no tool joins the compose step");
-  assert.deepEqual(titles(node.outputs), ["pageTitle", "proposedFields", "pageForm"]);
-  assert.equal(find(node.outputs, "pageTitle").type, "string");
-
+  assert.deepEqual(titles(node.outputs), ["proposedFields"]);
+  assert.doesNotMatch(JSON.stringify(node.data), /pageForm|page form|cinatraCmsPage/i);
   const proposed = find(node.outputs, "proposedFields");
   const fields = ["title", "content", "excerpt"];
   assert.equal(proposed.type, "object", "one proposal object");
@@ -276,35 +264,14 @@ test("S3: the compose step answers the proposed fields and the page form the dis
   assert.deepEqual(proposed.json_schema.required, fields, "all proposal keys are required");
   assert.equal(proposed.json_schema.additionalProperties, false, "no extra proposal keys");
 
-  for (const [id, declarations] of [["compose_change", node.outputs], ["file_page", parts.file_page.inputs]]) {
-    const excerpts = members(find(declarations, "pageForm")).excerpts;
-    assert.deepEqual(members(items(excerpts)).region.enum, fields, `${id} limits excerpt regions`);
-  }
-
-  const form = find(node.outputs, "pageForm");
-  assert.equal(form.type, "object");
-  const formMembers = members(form);
-  assert.deepEqual(Object.keys(formMembers).sort(), ["cinatraCmsPage", "excerpts", "page", "system"]);
-  assert.deepEqual(Object.keys(members(formMembers.page)).sort(), ["address", "cmsAddress", "title"]);
-  assert.deepEqual(
-    Object.keys(members(items(formMembers.excerpts))).sort(),
-    ["kind", "level", "position", "proposed", "published", "region"],
-  );
-
   assertEdgeFrom("compose_change", "instructions", "start");
   for (const output of titles(parts.read_page.outputs))
     assertEdgeFrom(output === "missingFields" ? "write_check_wrap" : "compose_change", output, "read_page");
 
-  const system = node.data.system;
-  const begin = system.indexOf(EXAMPLE_BEGIN);
-  const end = system.indexOf(EXAMPLE_END);
-  assert.ok(begin >= 0 && end > begin, "the compose step's text carries one example form between its markers");
-  assert.equal(system.indexOf(EXAMPLE_BEGIN, begin + 1), -1, "exactly one example form");
-  const example = parseCmsPage(system.slice(begin + EXAMPLE_BEGIN.length, end).trim());
-  assert.equal(example.ok, true, `the example form parses: ${JSON.stringify(example)}`);
-  assert.equal(example.page.system, "wordpress");
-  assert.equal("readAt" in JSON.parse(system.slice(begin + EXAMPLE_BEGIN.length, end).trim()), false);
-
+  const form = snapshot("old", "new");
+  assert.deepEqual(Object.keys(form).sort(), ["cinatraCmsPage", "excerpts", "page", "system"]);
+  assert.deepEqual(Object.keys(form.page).sort(), ["address", "cmsAddress", "title"]);
+  assert.deepEqual(Object.keys(form.excerpts[0]).sort(), ["kind", "level", "position", "proposed", "published", "region"]);
   const fixture = parseCmsPage(JSON.stringify(WORDPRESS_FIXTURE_FORM));
   assert.equal(fixture.ok, true, "the display's WordPress fixture form parses under the same copy");
   assert.equal(fixture.page.system, "wordpress");
@@ -321,17 +288,22 @@ test("S4: the filing step files the page snapshot, and the manifest declares wha
   assert.equal(input.objectTypeId, SNAPSHOT_TYPE);
   assert.equal(input.declaredMime, "application/json");
   assert.equal(input.node_id, "file_page", "the filing step names its own step");
-  assert.equal(input.title, "{{ pageTitle }}");
+  assert.ok(!("title" in input));
+  assert.equal(input.memberContentField, "content");
+  assert.equal(input.memberTitleField, "title");
   assert.equal(
     input.content,
-    "{# pyagentspec-input-hint (do not remove): {{ pageForm }} #}{{ pageForm | tojson }}",
+    "{# pyagentspec-input-hint (do not remove): {{ pages }} #}{{ pages | tojson }}",
   );
   assert.equal(node.data.agent_run_id, "{{ cinatra_run_id }}");
-  assertEdgeFrom("file_page", "pageTitle", "read_page", "title");
-  assert.equal(edgesInto("file_page", "pageTitle").length, 1, "the filed title has one source, the read step");
-  assertEdgeFrom("file_page", "pageForm", "compose_change");
+  assertEdgeFrom("file_page", "pages", "write_check");
+  assert.equal(edgesInto("file_page", "pages").length, 1);
+  assert.deepEqual(titles(node.inputs), ["pages", "cinatra_run_id"]);
+  assert.deepEqual(node.inputs[0], find(parts.write_check.outputs, "pages"));
   assertEdgeFrom("file_page", "cinatra_run_id", "start");
-  assert.deepEqual(titles(node.outputs), ["artifactId", "representationRevisionId"]);
+  assert.deepEqual(titles(node.outputs), ["artifacts", "reviewTargets"]);
+  assert.equal(node.outputs[0].type, "array");
+  assert.deepEqual(node.outputs[1], { title: "reviewTargets", type: "string", default: "[]" });
   assert.equal(node.metadata.cinatra.riskClass, "write");
   assert.equal(node.metadata.cinatra.requiresApproval, false);
   assert.equal(node.metadata.cinatra.packageName, PACKAGE);
@@ -355,22 +327,12 @@ test("S4: the filing step files the page snapshot, and the manifest declares wha
     );
 });
 
-/** The step that fills the input the review step's marker names. */
-const projectionStep = () => {
+test("S5: the review takes its targets directly from filing", () => {
   const gate = parts[GATE];
-  assert.ok(gate, "the flow carries the review step");
-  const named = gate.metadata?.cinatra?.artifactReview?.targetsInput;
-  assert.equal(named, "reviewTargets", "the review step names the input its targets travel in");
-  const edge = edgeInto(GATE, named);
-  assert.ok(edge, `the run fills the input "${named}"`);
-  return { id: edge.source_node.$component_ref, named, edge };
-};
-
-test("S5: the application reviews the filed page snapshot, named to it by the projection step", () => {
-  const gate = parts[GATE];
-  const { id, named, edge } = projectionStep();
-  assert.equal(id, "gather_page_review");
-  assert.equal(edge.source_output, "reviewTargets");
+  assert.equal(gate.metadata.cinatra.artifactReview.targetsInput, "reviewTargets");
+  assertEdgeFrom(GATE, "reviewTargets", "file_page");
+  assert.equal(edgesInto(GATE, "reviewTargets").length, 1);
+  assert.deepEqual(Object.values(parts).filter(n => n.metadata?.cinatra?.artifactReview), [gate]);
   assert.equal(gate.component_type, "InputMessageNode");
   assert.equal(find(gate.inputs, "reviewTargets")?.type, "string");
   assert.ok(find(gate.inputs, "pageTitle"), "the review step declares pageTitle");
@@ -378,32 +340,6 @@ test("S5: the application reviews the filed page snapshot, named to it by the pr
   assert.equal(edgesInto(GATE, "pageTitle").length, 1, "the title the review shows has one source, the read step");
   assert.deepEqual(titles(gate.outputs), ["pageReviewNote"]);
   assert.equal(gate.metadata.cinatra.a2uiSurfaceId, "wordpress-agent:page-review");
-
-  const node = parts[id];
-  assert.equal(node.component_type, "ApiNode");
-  assert.equal(node.data.tool, "artifacts_get", "the application's own artifact read, no module of the pack");
-  assert.deepEqual(Object.keys(node.data.input).sort(), ["artifactId", "reviewTargets"]);
-  assert.equal(node.data.input.artifactId, "{{ pageArtifactId }}", "the read names the filed snapshot");
-  assert.equal(node.data.result_input_passthrough, true, "the application gives the input back as the step's result");
-  assert.equal(node.data.agent_run_id, "{{ cinatra_run_id }}");
-  assert.deepEqual(titles(node.outputs), ["reviewTargets"]);
-  assert.equal(node.metadata.cinatra.riskClass, "read_only");
-
-  const template = node.data.input[named];
-  assert.equal(typeof template, "string", "one JSON array string, which is what is parsed");
-  const rendered = template.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (_m, name) => `RENDERED-${name}`);
-  const targets = JSON.parse(rendered);
-  assert.ok(Array.isArray(targets));
-  assert.equal(targets.length, 1, "the page snapshot alone");
-  assert.deepEqual(Object.keys(targets[0]).sort(), ["artifactId", "representationRevisionId"]);
-  const declared = titles(node.inputs);
-  for (const key of ["artifactId", "representationRevisionId"]) {
-    const value = targets[0][key];
-    assert.match(value, /^RENDERED-/, `the ${key} is a placeholder the run fills`);
-    const input = value.slice("RENDERED-".length);
-    assert.ok(declared.includes(input), `the step declares the input "${input}"`);
-    assertEdgeFrom(id, input, "file_page", key);
-  }
 
   const messageNodes = oas.nodes
     .map((n) => n.$component_ref)
@@ -419,19 +355,12 @@ test("S6: the write step follows the review and takes the reviewed page snapshot
     [GATE],
     "the only control edge into the write step comes from page review",
   );
-  assertEdgeFrom("edit", "artifactId", "file_page");
-  assertEdgeFrom("edit", "representationRevisionId", "file_page");
-  assertEdgeFrom("edit", "proposedFields", "write_check");
-  assert.ok(node.data.system.includes("ewpa/update-post"), "the write step names ewpa/update-post");
-  const step1 = node.data.system.split("**STEP 1")[1]?.split("**STEP 2")[0] ?? "";
-  assert.match(step1, /already read the post/, "Step 1 takes the post the read step read");
-  assert.match(step1, /Make no read call/, "Step 1 makes no read call");
-  assert.match(step1, /If `status` is empty/, "a failed read is told by an empty status");
-  assert.doesNotMatch(step1, /If `content` is empty/, "an empty body is never a failed read");
-  assert.doesNotMatch(node.data.system, /Read the post first|call `ewpa\/get-post` \/ `ewpa\/get-page` first/, "no text orders a read before the write");
-  const step2 = node.data.system.split("**STEP 2")[1]?.split("**STEP 3")[0] ?? "";
-  assert.match(step2, /every record in `proposedFields`/, "the write takes proposedFields");
-  assert.deepEqual(titles(node.outputs), RUN_OUTPUTS, "the write step keeps its six outputs");
+  assertEdgeFrom("edit", "argsJson", "write_check");
+  assertEdgeFrom("edit", "instanceId", "write_check");
+  assert.deepEqual(titles(node.outputs), ["success", "message"]);
+  for (const key of ["success", "message"]) assertEdgeFrom("write_result_wrap", key, "edit");
+  for (const key of ["changes", "proposalId"]) assertEdgeFrom("write_result_wrap", key, "write_check");
+  assertEdgeFrom("write_result", "text", "write_result_wrap", "output");
 });
 
 test("S7: the pack declares no module, and no step calls one", () => {
@@ -448,8 +377,7 @@ test("S8: the page snapshot is filed during the run, and the end node binds no a
     .filter(
       (id) =>
         parts[id]?.component_type === "ApiNode" &&
-        parts[id].data?.tool === "artifact_materialize" &&
-        parts[id].data?.input?.extension === SNAPSHOT_EXTENSION,
+        parts[id].data?.tool === "artifact_materialize",
     );
   assert.deepEqual(filings, ["file_page"], "one mid-run filing of the page snapshot");
   const endOutputs = parts.end.outputs;
@@ -465,7 +393,103 @@ test("S8: the page snapshot is filed during the run, and the end node binds no a
     "no flow output carries a binding",
   );
   for (const output of RUN_OUTPUTS) {
-    assertEdgeFrom("end", output, ["postId", "instanceId"].includes(output) ? "read_page" : "edit");
-    assertEdgeFrom("emit_output", output, "edit");
+    const source = ["postId", "instanceId"].includes(output) ? "start" : "write_result";
+    assertEdgeFrom("end", output, source);
+    assertEdgeFrom("emit_output", output, source);
+  }
+});
+
+function snapshot(content, after, overrides = {}) {
+  const post = {
+    instanceId: "site", postId: "42", readPostId: "42", postType: "post", status: "draft",
+    title: "Hours", address: "https://example.org/hours/?day=1", content, excerpt: "",
+    proposedFields: { content: after }, missingFields: [], cinatra_run_id: "A-B123456789", ...overrides,
+  };
+  const pages = JSON.parse(execFileSync("jq", [parts.write_check.output_values.pages], {
+    input: JSON.stringify(post), encoding: "utf8",
+  }));
+  assert.equal(pages.length, 1);
+  assert.equal(pages[0].title, post.title.trim() ? post.title : post.postId);
+  const { content: text } = pages[0];
+  assert.ok(parseCmsPage(text).ok, text);
+  const form = JSON.parse(text);
+  const positions = new Map();
+  for (const { region, position } of form.excerpts) {
+    assert.ok(["title", "content", "excerpt"].includes(region));
+    assert.ok(position > (positions.get(region) ?? -1));
+    positions.set(region, position);
+  }
+  return form;
+}
+
+test("a title change files the old title and the site's edit address", () => {
+  const form = snapshot("", null, { proposedFields: { title: "New hours" } });
+  assert.deepEqual(form.page, {
+    title: "Hours", address: "https://example.org/hours/?day=1",
+    cmsAddress: "https://example.org/wp-admin/post.php?post=42&action=edit",
+  });
+  assert.deepEqual(form.excerpts, [
+    { region: "title", position: 0, kind: "heading", level: 1, published: "Hours", proposed: "New hours" },
+  ]);
+  assert.deepEqual(snapshot("a", "b", { address: "", title: " " }).page,
+    { title: "42", address: null, cmsAddress: null });
+  assert.equal(snapshot("a", "b", { address: "http://example.org/" }).page.cmsAddress, null);
+});
+
+function body(before, after) {
+  return snapshot(before, after).excerpts.map(({ position, kind, level, published, proposed }) =>
+    [position, kind, level, published, proposed]);
+}
+
+test("middle paragraph, heading level, table, plain text and entities", () => {
+  const middle = s => `<h2>One</h2>${s}<p>Three</p>`;
+  for (const wrap of [s => `<p>${s}</p>`, s => `<table><tr><td>${s}</td></tr></table>`, s => s]) {
+    assert.deepEqual(body(middle(wrap("Two")), middle(wrap("Second"))),
+      [[1, "paragraph", null, "Two", "Second"]]);
+  }
+  assert.deepEqual(body("<h2>Hours</h2>", "<h4>Hours</h4>"), [[0, "heading", 4, "Hours", "Hours"]]);
+  assert.deepEqual(body("Old", "<!-- a --> &amp; &lt; &gt; &quot; &#39; &apos;&nbsp;&#65; &#x1F600;"),
+    [[0, "paragraph", null, "Old", "& < > \" ' ' A 😀"]]);
+});
+
+test("list changes keep the positions of matching items in the merged list", () => {
+  const list = s => "<ul>" + [...s].map(x => `<li>${x}</li>`).join("") + "</ul>";
+  const item = (i, a, b) => [i, "list-item", null, a, b];
+  assert.deepEqual(body(list("AC"), list("ABC")), [item(1, "", "B")]);
+  assert.deepEqual(body(list("ABC"), list("AC")), [item(1, "B", "")]);
+  assert.deepEqual(body(list("ABCDE"), list("ACDBE")), [item(1, "B", ""), item(4, "", "B")]);
+});
+
+test("markup alone still yields a pair, including leading and trailing markup", () => {
+  for (const [before, after, position, words] of [
+    ["<p>A</p>", "<p><b>A</b></p>", 0, "A"],
+    ["<p>Open!</p>", "<p><strong>Open</strong>!</p>", 0, "Open!"],
+    ['<a href="/a">A</a>', '<a href="/b">A</a>', 0, "A"],
+    ["<img src='a'>", "<img src='b'>", 0, ""],
+    ["<p>A</p><p>B</p>", "<p>A</p><!-- new --><p>B</p>", 1, "B"],
+    ["<p>A</p>", "<p>A</p><iframe></iframe>", 0, "A"],
+  ]) assert.deepEqual(body(before, after), [[position, "paragraph", null, words, words]]);
+});
+
+test("250 changed blocks fold into 200 excerpts", () => {
+  const labels = prefix => Array.from({ length: 250 }, (_, i) => prefix + i);
+  const markup = prefix => labels(prefix).map(x => `<h3>${x}</h3>`).join("");
+  const rows = body(markup("old"), markup("new"));
+  assert.equal(rows.length, 200);
+  assert.deepEqual(rows[199], [199, "paragraph", null,
+    labels("old").slice(199).join(" "), labels("new").slice(199).join(" ")]);
+});
+
+test("every markup difference is visible and all proposed words survive", () => {
+  const pieces = ["<p>A</p>", "<li>B</li>", "<h6>C</h6>", "[hours]", "<img>", "<!-- x -->", "<div>D</div>"];
+  const words = s => s.replace(/<!--.*?-->|<[^>]+>/g, " ").trim().replace(/\s+/g, " ");
+  for (const first of pieces) for (const last of pieces) {
+    const after = first + last;
+    const before = "<p>Old</p><p>Text</p>";
+    const rows = body(before, after);
+    assert.ok(rows.length > 0);
+    assert.equal(rows.map(row => row[4]).filter(Boolean).join(" "), words(after));
+    assert.equal(rows.map(row => row[3]).filter(Boolean).join(" "), words(before));
+    assert.ok(body(after, after + "<!-- revised -->").length > 0);
   }
 });
