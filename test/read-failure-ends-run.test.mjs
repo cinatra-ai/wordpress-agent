@@ -6,7 +6,7 @@
 // and so the run, as failed when the step answers a non-empty top-level
 // `error.code`, unless the step's data lists that code in
 // `completed_error_codes`. The read step lists no such code, and it runs
-// before the filing step on the one road of the flow, so a failed read files
+// before the filing step on every path, so a failed read files
 // no page snapshot.
 //
 // Three arms: R1 the read step declares the error output, its instructions
@@ -308,7 +308,7 @@ test("R3: every step after the read step is reached only through the read step",
   );
   // No later step is named here: the walk reads edges only, so a renamed or a
   // new step passes while a bypass of the read does not (the step ids and the
-  // eight edges are pinned by S1 of test/page-snapshot-filed-and-reviewed.test.mjs).
+  // control edges are pinned by S1 of test/page-snapshot-filed-and-reviewed.test.mjs).
   // The allow-list half: nothing but the start itself is reached without the
   // read step, so a new step or edge cannot bypass the read unnamed.
   assert.deepEqual(

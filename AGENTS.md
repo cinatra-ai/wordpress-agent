@@ -22,6 +22,10 @@ A WayFlow `node`-type leaf agent. Receives natural language editing instructions
 
 Mirrors `agents/drupal-content-editor` structurally but differs in the draft-revision approach — see the critical section below.
 
+## Publishing step
+
+After page review, `write_check` compares the `{field, value}` records in `proposedFields` with the current post. `write_branch` refuses pages and returns empty changes for unchanged posts, skipping the card and the write in both cases. Otherwise, the Status row shows the post's status after `edit` writes the approved values unchanged. A post without an address gets no Address row.
+
 ## A2A input contract
 
 The caller sends a single `user` message whose text is a JSON-stringified object:

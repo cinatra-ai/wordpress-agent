@@ -2,7 +2,7 @@
 // with the published and the proposed words, the application reviews it, and
 // the write step follows the review.
 //
-// Eight arms: S1 the flow's one road; S2 the read step; S3 the compose step and
+// Eight arms: S1 the flow's paths; S2 the read step; S3 the compose step and
 // the form it answers; S4 the filing step and the package manifest; S5 the
 // review step and the step that names the filed snapshot to it; S6 the write
 // step; S7 no module in the pack; S8 the end node.
@@ -26,17 +26,18 @@ const GATE = "page_review_gate";
 const EXAMPLE_BEGIN = "BEGIN EXAMPLE FORM";
 const EXAMPLE_END = "END EXAMPLE FORM";
 
-const ROAD = [
+const BEFORE_BRANCH = [
   "start",
   "read_page",
   "compose_change",
   "file_page",
   "gather_page_review",
   "page_review_gate",
-  "edit",
-  "emit_output",
-  "end",
+  "write_check_wrap",
+  "write_check",
+  "write_branch",
 ];
+const STEPS = [...BEFORE_BRANCH, "emit_no_change", "refuse_page", "page_refused", "edit", "emit_output", "end"];
 const RUN_OUTPUTS = ["postId", "instanceId", "proposalId", "changeSetId", "changes", "error"];
 
 const edgeInto = (node, input) =>
@@ -200,19 +201,29 @@ const WORDPRESS_FIXTURE_FORM = {
   ],
 };
 
-test("S1: the flow runs one road from the read through the review to the write", () => {
+test("S1: the flow branches only after the read, review and write check", () => {
   assert.deepEqual(
     oas.nodes.map((n) => n.$component_ref),
-    ROAD,
-    "the nine steps, in this order",
+    STEPS,
+    "all steps, in order",
   );
-  for (const id of ROAD) assert.ok(parts[id], `the step ${id} is defined`);
+  for (const id of STEPS) assert.ok(parts[id], `the step ${id} is defined`);
   assert.deepEqual(
     oas.control_flow_connections.map((e) => [e.from_node.$component_ref, e.to_node.$component_ref]),
-    ROAD.slice(0, -1).map((id, index) => [id, ROAD[index + 1]]),
-    "the eight control edges, in this order, with no branch",
+    [
+      ...BEFORE_BRANCH.slice(1).map((id, index) => [BEFORE_BRANCH[index], id]),
+      ["write_branch", "emit_no_change"],
+      ["emit_no_change", "end"],
+      ["write_branch", "refuse_page"],
+      ["refuse_page", "page_refused"],
+      ["page_refused", "end"],
+      ["write_branch", "edit"],
+      ["edit", "emit_output"],
+      ["emit_output", "end"],
+    ],
+    "all control edges, in order",
   );
-  assert.ok(ROAD.indexOf("edit") > ROAD.indexOf(GATE), "the write step comes after the review");
+  assert.ok(STEPS.indexOf("edit") > STEPS.indexOf(GATE), "the write step comes after the review");
 });
 
 test("S2: the read step reads the page and writes nothing", () => {
@@ -250,8 +261,9 @@ test("S3: the compose step answers the proposed fields and the page form the dis
   assert.equal(find(node.outputs, "pageTitle").type, "string");
 
   const proposed = find(node.outputs, "proposedFields");
-  assert.equal(proposed.type, "object");
-  assert.deepEqual(Object.keys(members(proposed)).sort(), ["content", "excerpt", "title"]);
+  assert.equal(proposed.type, "array");
+  assert.equal(items(proposed).type, "object");
+  assert.deepEqual(members(items(proposed)), { field: { type: "string" }, value: { type: "string" } });
 
   const form = find(node.outputs, "pageForm");
   assert.equal(form.type, "object");
@@ -387,8 +399,8 @@ test("S6: the write step follows the review and takes the reviewed page snapshot
   assert.ok(node, "the write step keeps its id");
   assert.deepEqual(
     controlInto("edit").map((e) => e.from_node.$component_ref),
-    [GATE],
-    "the only control edge into the write step comes from the review",
+    ["write_branch"],
+    "the only control edge into the write step comes from the branch after review",
   );
   assertEdgeFrom("edit", "artifactId", "file_page");
   assertEdgeFrom("edit", "representationRevisionId", "file_page");
@@ -401,7 +413,7 @@ test("S6: the write step follows the review and takes the reviewed page snapshot
   assert.doesNotMatch(step1, /If `content` is empty/, "an empty body is never a failed read");
   assert.doesNotMatch(node.data.system, /Read the post first|call `ewpa\/get-post` \/ `ewpa\/get-page` first/, "no text orders a read before the write");
   const step2 = node.data.system.split("**STEP 2")[1]?.split("**STEP 3")[0] ?? "";
-  assert.match(step2, /The values you write are the members of `proposedFields`/, "the write takes proposedFields");
+  assert.match(step2, /The values you write are the records of `proposedFields`/, "the write takes proposedFields");
   assert.deepEqual(titles(node.outputs), RUN_OUTPUTS, "the write step keeps its six outputs");
 });
 
@@ -436,7 +448,7 @@ test("S8: the page snapshot is filed during the run, and the end node binds no a
     "no flow output carries a binding",
   );
   for (const output of RUN_OUTPUTS) {
-    assertEdgeFrom("end", output, "edit");
+    assertEdgeFrom("end", output, ["postId", "instanceId"].includes(output) ? "read_page" : "edit");
     assertEdgeFrom("emit_output", output, "edit");
   }
 });
