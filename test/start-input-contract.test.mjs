@@ -53,11 +53,11 @@ for (const [title, value] of Object.entries(defaults)) {
   });
 }
 
-test("the default post type follows the existing read/edit branch; live status governs demotion", () => {
+test("the default post type follows the existing read/edit branch; the write never changes the status", () => {
   const { read_page, edit } = flow.$referenced_components;
   assert.match(read_page.data.system, /Only unset\/`"post"` \(full edit support\)/);
   assert.match(edit.data.system, /postType === "post".*\(the default\)/);
-  assert.match(edit.data.system, /never the caller-supplied `postStatus` input/);
+  assert.match(edit.data.system, /never send `status` in `args`/);
   const status = flow.data_flow_connections.find((edge) =>
     edge.destination_node.$component_ref === "edit" && edge.destination_input === "status");
   assert.equal(status.source_node.$component_ref, "read_page");

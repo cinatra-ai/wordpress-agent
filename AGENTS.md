@@ -20,7 +20,7 @@ This repo's manifest/prompt now target the generic connector-instance invokers (
 
 A WayFlow `node`-type leaf agent. Receives natural language editing instructions and a WordPress post context, applies changes through the site's own MCP ability catalog via the governed connector-instance invokers (reads through `wordpress_site_tool_call`, the post update through `wordpress_site_tool_write`, cinatra-ai/cinatra#2022 S7), and returns a structured diff. Invoked via A2A blocking dispatch from `/api/agents/wordpress-content-editor/stream` (unified SSE gateway) or from `wordpress_content_editor_run` in Cinatra `/chat`.
 
-Mirrors `agents/drupal-content-editor` structurally but differs in the draft-revision approach — see the critical section below.
+Mirrors `agents/drupal-content-editor` structurally but makes no draft revision — see "The post keeps its status" below.
 
 ## Publishing step
 
@@ -57,7 +57,7 @@ All fields are strings. `postId` is a string representation of a numeric ID — 
 }
 ```
 
-`proposalId` is REQUIRED on every diff result (minted by the agent, opaque correlation string linking the diff card to the already-saved draft); `changeSetId` is OPTIONAL (present only when a response actually carried a revision identifier — never fabricated).
+`proposalId` is REQUIRED on every diff result (minted by the agent, opaque correlation string linking the diff card to the already-saved change); `changeSetId` is OPTIONAL (present only when a response actually carried a revision identifier — never fabricated).
 
 **Unsupported-postType error variant** (no write attempted, so no `proposalId` — nothing was saved to correlate with):
 
@@ -74,12 +74,12 @@ Emitted when `postType` is neither unset/`"post"` nor `"page"` (code `unsupporte
 
 The caller reads this from `task.history` (not `task.artifacts`) — WayFlow's `task.artifacts` is not implemented.
 
-## Draft-revision workflow — CRITICAL asymmetry with Drupal
+## The post keeps its status
 
-WordPress lacks a true draft-revision API. The agent prompt enforces a **demote-then-edit** pattern:
+An edit changes the text only. The agent never sends `status`: a published post stays published and the change is live at once, a draft stays a draft, and every other status stays too. The write waits for the person's release, so nothing goes live without it.
 
 1. `ewpa/get-post` (or `ewpa/get-page`) → read current content (including `content` field — required for before/after diff)
-2. `ewpa/update-post` with the edits AND `status: "draft"` in the SAME call when `postStatus === "publish"` — demotes the live post (the live revision is preserved in WordPress's revision history, but the front-of-site copy becomes a draft)
+2. `ewpa/update-post` with the edits only
 3. `ewpa/get-post` again (independent re-read — the update ability's own response is not trusted for after-values, see below)
 4. Return diff JSON
 
@@ -93,7 +93,7 @@ This agent has two WordPress MCP call primitives: the read tool `wordpress_site_
 |---|---|
 | `ewpa/get-post` | Read a post by id (`args: { post_id }`) — required for before/after diffs |
 | `ewpa/get-page` | Read a page by id (`args: { post_id }`) — used instead of `ewpa/get-post` only when `postType === "page"` |
-| `ewpa/update-post` | Via `wordpress_site_tool_write`. Update a post's top-level fields (`args: { post_id, title?, content?, excerpt?, status? }`) — supports `postType === "post"` (default) ONLY; there is no proven page-update or meta-update ability behind this cutover (see below) |
+| `ewpa/update-post` | Via `wordpress_site_tool_write`. Update a post's top-level fields (`args: { post_id, title?, content?, excerpt? }`, never `status`) — supports `postType === "post"` (default) ONLY; there is no proven page-update or meta-update ability behind this cutover (see below) |
 
 `ewpa/create-post` is forbidden by the agent prompt — never call it. Creating new posts is outside the scope of this agent.
 
@@ -103,7 +103,7 @@ This agent has two WordPress MCP call primitives: the read tool `wordpress_site_
 
 ## Timeout
 
-The `wordpress_content_editor_run` MCP primitive uses `timeoutMs: 300_000` (5 minutes). The unified SSE gateway (`/api/agents/[agentSlug]/stream`) uses `timeoutMs: 600_000` at the A2A level. Do not reduce these without testing a full read → demote → update cycle.
+The `wordpress_content_editor_run` MCP primitive uses `timeoutMs: 300_000` (5 minutes). The unified SSE gateway (`/api/agents/[agentSlug]/stream`) uses `timeoutMs: 600_000` at the A2A level. Do not reduce these without testing a full read → update → re-read cycle.
 
 ## Local dev URL
 

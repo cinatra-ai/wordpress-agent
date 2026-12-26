@@ -82,15 +82,15 @@ const post = { postId: "42", instanceId: "wp", postType: "post", status: "draft"
   title: "Hours", content: "Monday", excerpt: "Open", instructions: "Update",
   proposedFields: { ...unchanged, title: "Times" } };
 const id = "x".repeat(64);
-const counted = { ...post, statusShown: "Draft", excerpt: "", artifactId: id, representationRevisionId: id,
+const counted = { ...post, excerpt: "", artifactId: id, representationRevisionId: id,
   agent_run_id: id, proposedFields: [{ field: "content", value: "" }] };
 const room = 65536 - Buffer.byteLength(JSON.stringify(counted));
 const limit = "é".repeat(Math.floor(room / 2)) + "x".repeat(room % 2);
 const below = limit.slice(1) + "x";
 const long = "x".repeat(70000);
 const url = "https://example.org/";
-const offline = "Draft. The post goes offline until it is published again.";
-const heading = [["Hours"], ["Draft"]];
+const keep = "Never send `status`, whatever the status you read in Step 1 is (Rule 5).";
+const heading = [["Hours"]];
 const card = [...heading, ["title", "Times"]];
 const send = "Send each record's `value` unchanged as the argument named by `field`.";
 const stop = "If the check refuses the change, make no write.";
@@ -140,14 +140,12 @@ const cases = [
     "If `status` is empty, the read step could not read the post: return the ERROR RESULT with `code: \"call_failed\"` (Step 4)."],
   ["status spaces before proposal validation", { status: "  ", proposedFields: null }, ...unread],
   ["status wrong type", { status: 1 }, ...unread],
-  ["status draft", {}, ...write],
-  ["status pending", { status: "pending" }, "write", "", [["Hours"], ["Pending"], card[2]], title, send],
-  ["status private", { status: "private" }, "write", "", [["Hours"], ["Private"], card[2]], title, send],
-  ["status future", { status: "future" }, "write", "", [["Hours"], ["Scheduled"], card[2]], title, send],
-  ["status of the site's own, which the write leaves as it is", { status: "unknown" }, "write", "", [["Hours"], card[2]], title,
-    "When the status you read in Step 1 is anything other than `publish`, omit the `status` field."],
-  ["status publish", { status: "publish" }, "write", "", [["Hours"], [offline], card[2]], { ...title, status: "draft" },
-    "When the status you read in Step 1 is `publish`, also include `status: \"draft\"` in the SAME call to demote per Rule 5."],
+  ["status draft", {}, "write", "", card, title, keep],
+  ["status pending", { status: "pending" }, "write", "", card, title, keep],
+  ["status private", { status: "private" }, "write", "", card, title, keep],
+  ["status future", { status: "future" }, "write", "", card, title, keep],
+  ["status of the site's own", { status: "unknown" }, "write", "", card, title, keep],
+  ["status publish", { status: "publish" }, "write", "", card, title, keep],
   ["address missing", { address: undefined }, ...write],
   ["address null", { address: null }, ...write],
   ["address empty", { address: "" }, ...write],
@@ -262,10 +260,16 @@ for (const [name, overrides, verdict, refusal, rows, answer, sentence] of cases)
       .map(field => ({ field, value: answer[field] })));
     const args = { post_id: Number(values.postId), ...Object.fromEntries(
       values.proposedFields.map(r => [r.field, r.value])) };
-    if (values.status === "publish") args.status = "draft";
     assert.deepEqual(args, answer);
   });
 }
+
+test("no text of the write step orders a change of the status", () => {
+  const texts = edit.data.system + edit.data.user;
+  assert.doesNotMatch(texts, /demot|status: "|"field": "status"|status\?/i);
+  assert.ok(texts.includes("A published post stays published and the change is live at once. A draft stays a draft, and every other status stays too."));
+  assert.ok(texts.includes("`args: { post_id, title?, content?, excerpt? }`"));
+});
 
 test("a text or a proposal that no step hands over has no default, so it is never taken as empty", () => {
   for (const name of [...fields, "proposedFields"]) {
@@ -295,7 +299,7 @@ test("non-JSON text gives no output and defaults to refusal with a sentence", ()
   assert.notEqual(result.status, 0);
   assert.equal(result.stdout, "");
   const defaults = Object.fromEntries(write_check.outputs.map(o => [o.title, o.default]));
-  assert.deepEqual(defaults, { verdict: "", refusal: invalid, statusShown: "", proposedFields: [], contentBefore: "", excerptBefore: "" });
+  assert.deepEqual(defaults, { verdict: "", refusal: invalid, proposedFields: [], contentBefore: "", excerptBefore: "" });
   assert.equal(next(defaults.verdict), "refuse_proposal");
   assert.equal(next("unknown"), "refuse_proposal");
 });

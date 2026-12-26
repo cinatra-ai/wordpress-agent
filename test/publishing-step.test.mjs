@@ -49,7 +49,7 @@ test("unchanged posts and refusals end without a site write", () => {
   }
 });
 
-test("the check compares proposed fields with the read and supplies the card status", () => {
+test("the check compares proposed fields with the read and has no status of its own", () => {
   const wrap = parts.write_check_wrap;
   const check = parts.write_check;
   assert.equal(wrap.component_type, "PluginTemplateNode");
@@ -64,9 +64,7 @@ test("the check compares proposed fields with the read and supplies the card sta
   }
   assertSource(check.id, "text", wrap.id, "output");
   assertSource("write_branch", "verdict", check.id);
-  assertSource("edit", "statusShown", check.id);
-  assert.equal(input("statusShown").default, "");
-  assert.ok(edit.data.user.includes("statusShown: {{ statusShown }}"));
+  assert.doesNotMatch(JSON.stringify(flow), /statusShown/);
   assertSource("edit", "proposedFields", check.id);
   assertSource("edit", "content", check.id, "contentBefore");
   assertSource("edit", "excerpt", check.id, "excerptBefore");
@@ -126,7 +124,6 @@ test("only edit has publish rows and each row reads a matching input", () => {
   assert.deepEqual(metadata.publishRows, [
     { label: "Post", input: "title" },
     { label: "Address", input: "address" },
-    { label: "Status", input: "statusShown" },
     {
       kind: "list",
       label: "Fields to write",
