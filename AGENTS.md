@@ -22,6 +22,10 @@ A WayFlow `node`-type leaf agent. Receives natural language editing instructions
 
 Mirrors `agents/drupal-content-editor` structurally but differs in the draft-revision approach — see the critical section below.
 
+## Publishing step
+
+Before page review, `write_check` and `write_branch` refuse page edits and malformed proposals, including repeated or unknown fields, and send only changed values to the card and `edit`. `null` leaves a field unchanged. This agent cannot empty a field. It refuses an incomplete read or a post whose text the site hides before review. A review remark starts a new run that checks the revised proposal again.
+
 ## A2A input contract
 
 The caller sends a single `user` message whose text is a JSON-stringified object:

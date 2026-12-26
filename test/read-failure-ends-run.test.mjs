@@ -6,7 +6,7 @@
 // and so the run, as failed when the step answers a non-empty top-level
 // `error.code`, unless the step's data lists that code in
 // `completed_error_codes`. The read step lists no such code, and it runs
-// before the filing step on the one road of the flow, so a failed read files
+// before the filing step on every path, so a failed read files
 // no page snapshot.
 //
 // Three arms: R1 the read step declares the error output, its instructions
@@ -115,6 +115,7 @@ const READ_SYSTEM = [
   "   - excerpt: `data.post_excerpt`, then `data.excerpt`",
   "   - status: `data.post_status`, then `data.status`",
   "   - address: `data.permalink`, then `data.link` \u2014 the post's own public address; the empty string when neither is present.",
+  "   For `title`, `content`, `excerpt` and `status`, list each field absent from every name in its list in `missingFields`. If `data.password_protected` is true, also list `content` and `excerpt` individually when their value is empty. Use '' for each listed text output and report the gap only in `missingFields`. Absent content still fails the read. On a complete or failed read, return `missingFields` as `[]`.",
   "",
   "## Steps",
   "",
@@ -124,9 +125,9 @@ const READ_SYSTEM = [
   "",
   "## The result",
   "",
-  "Fill the declared output fields: `postId`, `instanceId` and `postType` as the inputs gave them; `title`, `content`, `excerpt` and `status` exactly as read (Rule 3; the empty string for an absent excerpt); `address` per Rule 3; and `error`. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
+  "Return `postId`, `instanceId` and `postType` as given. Return `title`, `content`, `excerpt`, `status` and `address` per Rule 3. List absent or hidden fields only in `missingFields` and put '' in their text outputs. Return `missingFields` as `[]` on a complete or failed read. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
 ].join("\n");
-const READ_SYSTEM_SHA256 = "a7288c77d29d5b08828a43fd4e54b75c69f04200c1c5cc23f3687e2f6de5086f";
+const READ_SYSTEM_SHA256 = "c1dcb9b1649b3cafea72901305d01d4150cafee904ce3c94ee0a73f238bdb6f4";
 const READ_USER = [
   "Read the WordPress post now and fill the declared output fields.",
   "Inputs:",
@@ -164,6 +165,9 @@ const READ_STEP_REST = {
     { title: "excerpt", type: "string" },
     { title: "status", type: "string" },
     { title: "address", type: "string" },
+    { title: "missingFields", type: "array", json_schema: {
+      items: { type: "string", enum: ["title", "content", "excerpt", "status"] },
+    } },
     { title: "error", type: "object", json_schema: { properties: { code: { type: "string" }, message: { type: "string" } } } },
   ],
   metadata: { cinatra: { riskClass: "read_only", requiresApproval: false, packageName: "@cinatra-ai/wordpress-agent", description: "The agent reads the page." } },
@@ -308,7 +312,7 @@ test("R3: every step after the read step is reached only through the read step",
   );
   // No later step is named here: the walk reads edges only, so a renamed or a
   // new step passes while a bypass of the read does not (the step ids and the
-  // eight edges are pinned by S1 of test/page-snapshot-filed-and-reviewed.test.mjs).
+  // control edges are pinned by S1 of test/page-snapshot-filed-and-reviewed.test.mjs).
   // The allow-list half: nothing but the start itself is reached without the
   // read step, so a new step or edge cannot bypass the read unnamed.
   assert.deepEqual(
