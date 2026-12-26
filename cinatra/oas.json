@@ -89,15 +89,6 @@
       "$component_ref": "compose_change"
     },
     {
-      "$component_ref": "file_page"
-    },
-    {
-      "$component_ref": "gather_page_review"
-    },
-    {
-      "$component_ref": "page_review_gate"
-    },
-    {
       "$component_ref": "write_check_wrap"
     },
     {
@@ -114,6 +105,21 @@
     },
     {
       "$component_ref": "page_refused"
+    },
+    {
+      "$component_ref": "refuse_proposal"
+    },
+    {
+      "$component_ref": "proposal_refused"
+    },
+    {
+      "$component_ref": "file_page"
+    },
+    {
+      "$component_ref": "gather_page_review"
+    },
+    {
+      "$component_ref": "page_review_gate"
     },
     {
       "$component_ref": "edit"
@@ -148,39 +154,9 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "compose_change_to_file_page",
+      "name": "compose_change_to_write_check_wrap",
       "from_node": {
         "$component_ref": "compose_change"
-      },
-      "to_node": {
-        "$component_ref": "file_page"
-      }
-    },
-    {
-      "component_type": "ControlFlowEdge",
-      "name": "file_page_to_gather_page_review",
-      "from_node": {
-        "$component_ref": "file_page"
-      },
-      "to_node": {
-        "$component_ref": "gather_page_review"
-      }
-    },
-    {
-      "component_type": "ControlFlowEdge",
-      "name": "gather_page_review_to_page_review_gate",
-      "from_node": {
-        "$component_ref": "gather_page_review"
-      },
-      "to_node": {
-        "$component_ref": "page_review_gate"
-      }
-    },
-    {
-      "component_type": "ControlFlowEdge",
-      "name": "page_review_gate_to_write_check_wrap",
-      "from_node": {
-        "$component_ref": "page_review_gate"
       },
       "to_node": {
         "$component_ref": "write_check_wrap"
@@ -260,11 +236,72 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "write_branch_default_to_edit",
+      "name": "write_branch_default_to_refuse_proposal",
       "from_node": {
         "$component_ref": "write_branch"
       },
       "from_branch": "default",
+      "to_node": {
+        "$component_ref": "refuse_proposal"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "refuse_proposal_to_proposal_refused",
+      "from_node": {
+        "$component_ref": "refuse_proposal"
+      },
+      "to_node": {
+        "$component_ref": "proposal_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_refused_to_end",
+      "from_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_branch_write_to_file_page",
+      "from_node": {
+        "$component_ref": "write_branch"
+      },
+      "from_branch": "write",
+      "to_node": {
+        "$component_ref": "file_page"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "file_page_to_gather_page_review",
+      "from_node": {
+        "$component_ref": "file_page"
+      },
+      "to_node": {
+        "$component_ref": "gather_page_review"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "gather_page_review_to_page_review_gate",
+      "from_node": {
+        "$component_ref": "gather_page_review"
+      },
+      "to_node": {
+        "$component_ref": "page_review_gate"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "page_review_gate_to_edit",
+      "from_node": {
+        "$component_ref": "page_review_gate"
+      },
       "to_node": {
         "$component_ref": "edit"
       }
@@ -725,6 +762,42 @@
     },
     {
       "component_type": "DataFlowEdge",
+      "name": "start_cinatra_run_id_to_refuse_proposal_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "refuse_proposal"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_proposal_refused_postId",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_proposal_refused_instanceId",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
       "name": "write_check_to_edit_statusShown",
       "source_node": {
         "$component_ref": "write_check"
@@ -845,9 +918,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "compose_change_to_edit_proposedFields",
+      "name": "write_check_to_edit_proposedFields",
       "source_node": {
-        "$component_ref": "compose_change"
+        "$component_ref": "write_check"
       },
       "source_output": "proposedFields",
       "destination_node": {
@@ -1186,7 +1259,7 @@
       "data": {
         "agent_id": "wordpress-agent",
         "toolbox_ids": [],
-        "system": "You are the WordPress change composer. No tool joins this step: do NOT call any tool. From the post the read step read and the user's instructions, you compose the proposed words and the page form the flow files.\n\n## Inputs\n\n`instructions` is the requested change: a free-form request, or, on a repair round, a list of reviewer findings on a change already proposed for this post. `postId`, `instanceId`, `postType`, `title`, `content`, `excerpt`, `status` and `address` are the post as the read step read it; `content` is one markup string. `error` is the read's error: a non-empty `error.code` means the read failed.\n\n## What you apply\n\nApply only the changes explicitly requested. Do not touch fields not mentioned by the user. On a repair round the findings ARE the request: apply only what the findings ask for. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your fix to that field. If a request or a finding is too vague to act on safely, do not guess at an unrelated change.\n\n## proposedFields\n\n`proposedFields` is a list with one `{field, value}` record per changed field. `field` is `title`, `content` or `excerpt`, each at most once. Omit unchanged fields. `value` is the complete new value. For `content`, keep the whole new markup string with every unchanged block exactly as read. Never use an empty string for `content` or `excerpt`.\n\n## pageForm — the content the flow files\n\n- `cinatraCmsPage` is 1.\n- `system` is \"wordpress\".\n- `page.title` is the title as read.\n- `page.address` is the address the read step answered, or null when it is empty.\n- `page.cmsAddress` is the https origin of that address followed by `/wp-admin/post.php?post=<postId>&action=edit`, or null when the address is empty or not https.\n- There is no `readAt` key.\n- `excerpts` lists the changed blocks in page order, ONE entry per changed block and none for an unchanged one:\n  - `region` is the WordPress field the block lives in: `title`, `content` or `excerpt`.\n  - The title is one block: region `title`, position 0, kind `heading`, level 1.\n  - The excerpt is one block: region `excerpt`, position 0, kind `paragraph`.\n  - The body (`content`, one markup string) is split into its top-level blocks in document order: a heading element h1 to h6 is kind `heading` with its level, a paragraph is kind `paragraph`, and every item of a list is its own block of kind `list-item`.\n  - `position` is the block's zero-based index inside its region.\n  - `level` is the heading's level for a heading, and null for a paragraph or a list item.\n  - `published` is the block's plain words as read and `proposed` its plain words after the change, with every markup tag removed.\n  - An added block has `published` '' and a removed block `proposed` ''.\n- If the read failed or nothing changes, return empty lists for both `excerpts` and `proposedFields`.\n\n`pageTitle` is the post's title as read.\n\n## Example\n\nThe one example form below is a change to a post's title, to the paragraph at position 1 of its body and to the list item at position 4 (the body reads: a heading, two paragraphs, then a list of two items). Its `proposedFields` has two records, one for the new `title` and one for the whole new `content`.\n\nBEGIN EXAMPLE FORM\n{\"cinatraCmsPage\":1,\"system\":\"wordpress\",\"page\":{\"title\":\"Opening hours\",\"address\":\"https://example.org/opening-hours/\",\"cmsAddress\":\"https://example.org/wp-admin/post.php?post=42&action=edit\"},\"excerpts\":[{\"region\":\"title\",\"position\":0,\"kind\":\"heading\",\"level\":1,\"published\":\"Opening hours\",\"proposed\":\"Opening hours and holidays\"},{\"region\":\"content\",\"position\":1,\"kind\":\"paragraph\",\"level\":null,\"published\":\"We are open Monday to Friday.\",\"proposed\":\"We are open Monday to Saturday.\"},{\"region\":\"content\",\"position\":4,\"kind\":\"list-item\",\"level\":null,\"published\":\"Saturday: closed\",\"proposed\":\"Saturday: 9 to 13\"}]}\nEND EXAMPLE FORM",
+        "system": "You are the WordPress change composer. No tool joins this step: do NOT call any tool. From the post the read step read and the user's instructions, you compose the proposed words and the page form the flow files.\n\n## Inputs\n\n`instructions` is the requested change: a free-form request, or, on a repair round, a list of reviewer findings on a change already proposed for this post. `postId`, `instanceId`, `postType`, `title`, `content`, `excerpt`, `status` and `address` are the post as the read step read it; `content` is one markup string. `error` is the read's error: a non-empty `error.code` means the read failed.\n\n## What you apply\n\nApply only the changes explicitly requested. Do not touch fields not mentioned by the user. On a repair round the findings ARE the request: apply only what the findings ask for. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your fix to that field. If a request or a finding is too vague to act on safely, do not guess at an unrelated change.\n\n## proposedFields\n\nReturn `proposedFields` as one object with exactly the keys `title`, `content` and `excerpt`. All three values must be strings. Use '' for each unchanged field. For each requested change, supply the complete new value as a nonempty string. For `content`, keep the whole new markup string with every unchanged block exactly as read.\n\n## pageForm — the content the flow files\n\n- `cinatraCmsPage` is 1.\n- `system` is \"wordpress\".\n- `page.title` is the title as read.\n- `page.address` is the address the read step answered, or null when it is empty.\n- `page.cmsAddress` is the https origin of that address followed by `/wp-admin/post.php?post=<postId>&action=edit`, or null when the address is empty or not https.\n- There is no `readAt` key.\n- `excerpts` lists the changed blocks in page order, ONE entry per changed block and none for an unchanged one:\n  - `region` is the WordPress field the block lives in: `title`, `content` or `excerpt`.\n  - The title is one block: region `title`, position 0, kind `heading`, level 1.\n  - The excerpt is one block: region `excerpt`, position 0, kind `paragraph`.\n  - The body (`content`, one markup string) is split into its top-level blocks in document order: a heading element h1 to h6 is kind `heading` with its level, a paragraph is kind `paragraph`, and every item of a list is its own block of kind `list-item`.\n  - `position` is the block's zero-based index inside its region.\n  - `level` is the heading's level for a heading, and null for a paragraph or a list item.\n  - `published` is the block's plain words as read and `proposed` its plain words after the change, with every markup tag removed.\n  - An added block has `published` '' and a removed block `proposed` ''.\n- If the read failed or nothing changes, return an empty `excerpts` list and set all three values in `proposedFields` to ''.\n\n`pageTitle` is the post's title as read.\n\n## Example\n\nThe one example form below is a change to a post's title, to the paragraph at position 1 of its body and to the list item at position 4 (the body reads: a heading, two paragraphs, then a list of two items). Its `proposedFields` contains the new `title`, the whole new `content` and '' for `excerpt`.\n\nBEGIN EXAMPLE FORM\n{\"cinatraCmsPage\":1,\"system\":\"wordpress\",\"page\":{\"title\":\"Opening hours\",\"address\":\"https://example.org/opening-hours/\",\"cmsAddress\":\"https://example.org/wp-admin/post.php?post=42&action=edit\"},\"excerpts\":[{\"region\":\"title\",\"position\":0,\"kind\":\"heading\",\"level\":1,\"published\":\"Opening hours\",\"proposed\":\"Opening hours and holidays\"},{\"region\":\"content\",\"position\":1,\"kind\":\"paragraph\",\"level\":null,\"published\":\"We are open Monday to Friday.\",\"proposed\":\"We are open Monday to Saturday.\"},{\"region\":\"content\",\"position\":4,\"kind\":\"list-item\",\"level\":null,\"published\":\"Saturday: closed\",\"proposed\":\"Saturday: 9 to 13\"}]}\nEND EXAMPLE FORM",
         "user": "Compose the proposed words and the page form now and fill the declared output fields.\nInputs:\n- instructions: {{ instructions }}\n- postId: {{ postId }}\n- instanceId: {{ instanceId }}\n- postType: {{ postType }}\n- title: {{ title }}\n- content: {{ content }}\n- excerpt: {{ excerpt }}\n- status: {{ status }}\n- address: {{ address }}\n- error: {{ error }}",
         "agent_run_id": "{{ agent_run_id }}",
         "cinatra_llm": {
@@ -1257,19 +1330,25 @@
         },
         {
           "title": "proposedFields",
-          "type": "array",
+          "type": "object",
           "json_schema": {
-            "items": {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string"
-                },
-                "value": {
-                  "type": "string"
-                }
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "excerpt": {
+                "type": "string"
               }
-            }
+            },
+            "required": [
+              "title",
+              "content",
+              "excerpt"
+            ],
+            "additionalProperties": false
           }
         },
         {
@@ -1312,7 +1391,12 @@
                   "type": "object",
                   "properties": {
                     "region": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "title",
+                        "content",
+                        "excerpt"
+                      ]
                     },
                     "position": {
                       "type": "integer"
@@ -1417,7 +1501,12 @@
                   "type": "object",
                   "properties": {
                     "region": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "title",
+                        "content",
+                        "excerpt"
+                      ]
                     },
                     "position": {
                       "type": "integer"
@@ -1609,21 +1698,27 @@
         },
         {
           "title": "proposedFields",
-          "type": "array",
+          "type": "object",
           "json_schema": {
-            "items": {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string"
-                },
-                "value": {
-                  "type": "string"
-                }
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              },
+              "excerpt": {
+                "type": "string"
               }
-            }
+            },
+            "required": [
+              "title",
+              "content",
+              "excerpt"
+            ],
+            "additionalProperties": false
           },
-          "default": []
+          "default": {}
         }
       ],
       "outputs": [
@@ -1649,7 +1744,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Checks the post type and proposed changes and formats the status after the write."
+          "description": "Checks the proposal before page review and lists changed fields and the resulting status."
         }
       },
       "inputs": [
@@ -1668,6 +1763,24 @@
           "title": "statusShown",
           "type": "string",
           "default": ""
+        },
+        {
+          "title": "proposedFields",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
         }
       ],
       "branches": [
@@ -1676,8 +1789,9 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": ". as $post | if .postType == \"page\" then \"page\" elif (.proposedFields | type) != \"array\" then \"write\" elif any(.proposedFields[] | select(type == \"object\") | select(.field == \"title\" or .field == \"content\" or .field == \"excerpt\"); .value != $post[.field]) then \"write\" else \"no_change\" end",
-        "statusShown": "if .status == \"publish\" then \"Draft. The post goes offline until it is published again.\" elif .status == \"draft\" then \"Draft\" elif .status == \"pending\" then \"Pending\" elif .status == \"private\" then \"Private\" elif .status == \"future\" then \"Scheduled\" else \"\" end"
+        "verdict": ". as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | if .postType == \"page\" then \"page\" elif ($p | type) != \"object\" then \"malformed\" elif ($p | keys) != ($fields | sort) or any((.postType, .status, .title, .content, .excerpt, $p[]); type != \"string\") then \"malformed\" else [$fields[] as $key | select($p[$key] != \"\" and $p[$key] != $post[$key]) | {field: $key, value: $p[$key]}] | if length > 0 then \"write\" else \"no_change\" end end",
+        "statusShown": "if .status == \"publish\" then \"Draft. The post goes offline until it is published again.\" elif .status == \"draft\" then \"Draft\" elif .status == \"pending\" then \"Pending\" elif .status == \"private\" then \"Private\" elif .status == \"future\" then \"Scheduled\" else \"\" end",
+        "proposedFields": ". as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | if .postType == \"page\" then [] elif ($p | type) != \"object\" then [] elif ($p | keys) != ($fields | sort) or any((.postType, .status, .title, .content, .excerpt, $p[]); type != \"string\") then [] else [$fields[] as $key | select($p[$key] != \"\" and $p[$key] != $post[$key]) | {field: $key, value: $p[$key]}] end"
       },
       "llm_config": null,
       "retry": false,
@@ -1687,12 +1801,12 @@
     "write_branch": {
       "component_type": "BranchingNode",
       "id": "write_branch",
-      "name": "Decide whether to show the publish card",
+      "name": "Decide whether to review the change",
       "metadata": {
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Skips the card for pages and unchanged posts. All other results go to edit."
+          "description": "Sends changed posts to review, skips unchanged posts and refuses pages and invalid proposals."
         }
       },
       "inputs": [
@@ -1704,10 +1818,12 @@
       "outputs": [],
       "branches": [
         "default",
+        "write",
         "no_change",
         "page"
       ],
       "mapping": {
+        "write": "write",
         "no_change": "no_change",
         "page": "page"
       }
@@ -1794,6 +1910,65 @@
       ],
       "message": "{# {{ postId }} {{ instanceId }} #}{\"postId\":{{ postId | tojson }},\"instanceId\":{{ instanceId | tojson }},\"changes\":[],\"error\":{\"code\":\"page_editing_unsupported\",\"message\":\"Pages can be read but cannot be edited by this agent.\"}}"
     },
+    "refuse_proposal": {
+      "component_type": "ApiNode",
+      "id": "refuse_proposal",
+      "name": "Refuse a malformed proposal",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "The proposed change names a field twice or a field that cannot be changed, so nothing was saved."
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "cinatra_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/wordpress-agent",
+          "description": "Asks the application to fail the run because the proposal is malformed."
+        }
+      }
+    },
+    "proposal_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "proposal_refused",
+      "name": "Report the proposal refusal",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Returns the proposal error if the refusal did not stop the run."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string"
+        },
+        {
+          "title": "instanceId",
+          "type": "string"
+        }
+      ],
+      "message": "{# {{ postId }} {{ instanceId }} #}{\"postId\":{{ postId | tojson }},\"instanceId\":{{ instanceId | tojson }},\"changes\":[],\"error\":{\"code\":\"proposal_malformed\",\"message\":\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\"}}"
+    },
     "edit": {
       "component_type": "ApiNode",
       "id": "edit",
@@ -1869,7 +2044,8 @@
                 }
               }
             }
-          }
+          },
+          "default": []
         },
         {
           "title": "artifactId",

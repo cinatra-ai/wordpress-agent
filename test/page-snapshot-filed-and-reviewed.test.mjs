@@ -30,14 +30,14 @@ const BEFORE_BRANCH = [
   "start",
   "read_page",
   "compose_change",
-  "file_page",
-  "gather_page_review",
-  "page_review_gate",
   "write_check_wrap",
   "write_check",
   "write_branch",
 ];
-const STEPS = [...BEFORE_BRANCH, "emit_no_change", "refuse_page", "page_refused", "edit", "emit_output", "end"];
+const STEPS = [
+  ...BEFORE_BRANCH, "emit_no_change", "refuse_page", "page_refused", "refuse_proposal", "proposal_refused",
+  "file_page", "gather_page_review", GATE, "edit", "emit_output", "end",
+];
 const RUN_OUTPUTS = ["postId", "instanceId", "proposalId", "changeSetId", "changes", "error"];
 
 const edgeInto = (node, input) =>
@@ -201,7 +201,7 @@ const WORDPRESS_FIXTURE_FORM = {
   ],
 };
 
-test("S1: the flow branches only after the read, review and write check", () => {
+test("S1: the flow checks changes before page review", () => {
   assert.deepEqual(
     oas.nodes.map((n) => n.$component_ref),
     STEPS,
@@ -217,7 +217,13 @@ test("S1: the flow branches only after the read, review and write check", () => 
       ["write_branch", "refuse_page"],
       ["refuse_page", "page_refused"],
       ["page_refused", "end"],
-      ["write_branch", "edit"],
+      ["write_branch", "refuse_proposal"],
+      ["refuse_proposal", "proposal_refused"],
+      ["proposal_refused", "end"],
+      ["write_branch", "file_page"],
+      ["file_page", "gather_page_review"],
+      ["gather_page_review", GATE],
+      [GATE, "edit"],
       ["edit", "emit_output"],
       ["emit_output", "end"],
     ],
@@ -261,9 +267,18 @@ test("S3: the compose step answers the proposed fields and the page form the dis
   assert.equal(find(node.outputs, "pageTitle").type, "string");
 
   const proposed = find(node.outputs, "proposedFields");
-  assert.equal(proposed.type, "array");
-  assert.equal(items(proposed).type, "object");
-  assert.deepEqual(members(items(proposed)), { field: { type: "string" }, value: { type: "string" } });
+  const fields = ["title", "content", "excerpt"];
+  assert.equal(proposed.type, "object", "one proposal object");
+  assert.deepEqual(members(proposed), {
+    title: { type: "string" }, content: { type: "string" }, excerpt: { type: "string" },
+  }, "three string values");
+  assert.deepEqual(proposed.json_schema.required, fields, "all proposal keys are required");
+  assert.equal(proposed.json_schema.additionalProperties, false, "no extra proposal keys");
+
+  for (const [id, declarations] of [["compose_change", node.outputs], ["file_page", parts.file_page.inputs]]) {
+    const excerpts = members(find(declarations, "pageForm")).excerpts;
+    assert.deepEqual(members(items(excerpts)).region.enum, fields, `${id} limits excerpt regions`);
+  }
 
   const form = find(node.outputs, "pageForm");
   assert.equal(form.type, "object");
@@ -399,12 +414,12 @@ test("S6: the write step follows the review and takes the reviewed page snapshot
   assert.ok(node, "the write step keeps its id");
   assert.deepEqual(
     controlInto("edit").map((e) => e.from_node.$component_ref),
-    ["write_branch"],
-    "the only control edge into the write step comes from the branch after review",
+    [GATE],
+    "the only control edge into the write step comes from page review",
   );
   assertEdgeFrom("edit", "artifactId", "file_page");
   assertEdgeFrom("edit", "representationRevisionId", "file_page");
-  assertEdgeFrom("edit", "proposedFields", "compose_change");
+  assertEdgeFrom("edit", "proposedFields", "write_check");
   assert.ok(node.data.system.includes("ewpa/update-post"), "the write step names ewpa/update-post");
   const step1 = node.data.system.split("**STEP 1")[1]?.split("**STEP 2")[0] ?? "";
   assert.match(step1, /already read the post/, "Step 1 takes the post the read step read");

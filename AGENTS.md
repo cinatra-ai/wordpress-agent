@@ -24,7 +24,7 @@ Mirrors `agents/drupal-content-editor` structurally but differs in the draft-rev
 
 ## Publishing step
 
-After page review, `write_check` compares the `{field, value}` records in `proposedFields` with the current post. `write_branch` refuses pages and returns empty changes for unchanged posts, skipping the card and the write in both cases. Otherwise, the Status row shows the post's status after `edit` writes the approved values unchanged. A post without an address gets no Address row.
+Before page review, `write_check` and `write_branch` refuse page edits and malformed proposals, including repeated or unknown fields, and send only changed values to the card and `edit`. A review remark starts a new run that checks the revised proposal again.
 
 ## A2A input contract
 
