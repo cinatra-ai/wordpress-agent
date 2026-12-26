@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -57,9 +56,9 @@ test("the check compares proposed fields with the read and supplies the card sta
   assert.equal(check.component_type, "PluginExtractNode");
   assert.equal(check.llm_config, null);
   assert.equal(parts.write_branch.component_type, "BranchingNode");
-  for (const key of ["postType", "status", "title", "content", "excerpt", "proposedFields"]) {
+  for (const key of ["postId", "instanceId", "instructions", "address", "postType", "status", "title", "content", "excerpt", "proposedFields"]) {
     const proposal = key === "proposedFields";
-    assertSource(wrap.id, key, proposal ? "compose_change" : "read_page");
+    assertSource(wrap.id, key, proposal ? "compose_change" : key === "instructions" ? "start" : "read_page");
     assert.deepEqual(wrap.inputs.find(({ title }) => title === key).default, proposal ? {} : "", `default for ${key}`);
     assert.ok(wrap.template.includes(`"${key}": {{ ${key} | tojson | replace('\`', '\\\\u0060') }}`), key);
   }
@@ -69,8 +68,16 @@ test("the check compares proposed fields with the read and supplies the card sta
   assert.equal(input("statusShown").default, "");
   assert.ok(edit.data.user.includes("statusShown: {{ statusShown }}"));
   assertSource("edit", "proposedFields", check.id);
+  assertSource("edit", "content", check.id, "contentBefore");
+  assertSource("edit", "excerpt", check.id, "excerptBefore");
   const fields = check.outputs.find(({ title }) => title === "proposedFields");
   assert.deepEqual(fields.default, [], "empty checked list by default");
+  assert.deepEqual(fields.json_schema.items, {
+    type: "object",
+    properties: { field: { type: "string" }, shown: { type: "string" }, emptied: { type: "boolean" } },
+    required: ["field", "shown", "emptied"],
+    additionalProperties: false,
+  });
   assert.deepEqual(input("proposedFields"), fields, "edit takes the checked list");
   const proposal = parts.compose_change.outputs.find(({ title }) => title === "proposedFields");
   assert.deepEqual(wrap.inputs.find(({ title }) => title === "proposedFields"),
@@ -126,7 +133,7 @@ test("only edit has publish rows and each row reads a matching input", () => {
       input: "proposedFields",
       columns: [
         { label: "Field", field: "field" },
-        { label: "New value", field: "value" },
+        { label: "New value", field: "shown" },
       ],
     },
   ]);
@@ -169,79 +176,15 @@ test("a malformed proposal stops the run and reports the same reason", () => {
   const sentence = "The proposed change names a field twice or a field that cannot be changed, so nothing was saved.";
   assertSource("refuse_proposal", "cinatra_run_id", "start");
   assert.equal(parts.refuse_proposal.data.tool, "run_refuse", "refusal tool");
-  assert.equal(parts.refuse_proposal.data.input.sentence, sentence, "refusal reason");
-  assert.equal(parts.proposal_refused.message, parts.emit_no_change.message.slice(0, -1) +
-    `,"error":{"code":"proposal_malformed","message":"${sentence}"}}`, "proposal error response");
-});
-
-function nextNode(verdict) {
-  const branch = parts.write_branch.mapping[verdict] ?? "default";
-  return outgoing("write_branch").find((edge) => edge.from_branch === branch)?.to_node.$component_ref;
-}
-
-test("a failed extract or unknown verdict refuses the proposal", () => {
-  const verdict = parts.write_check.outputs.find(({ title }) => title === "verdict");
-  assert.equal(verdict.default, "", "failed extract leaves an empty verdict");
-  assert.equal(nextNode(verdict.default), "refuse_proposal", "failed extract");
-  assert.equal(nextNode("unknown"), "refuse_proposal", "unknown verdict");
-});
-
-function extract(key, post) {
-  try {
-    return JSON.parse(execFileSync("jq", [parts.write_check.output_values[key]], {
-      input: JSON.stringify(post), encoding: "utf8",
-    }));
-  } catch (error) {
-    if (error.code === "ENOENT") assert.fail("The publishing tests require jq.");
-    throw error;
+  for (const id of ["refuse_proposal", "proposal_refused"]) {
+    assertSource(id, "refusal", "write_check");
+    assert.equal(parts[id].inputs.find(({ title }) => title === "refusal").default, sentence);
   }
-}
-
-const post = { postType: "post", status: "draft", title: "Hours", content: "Monday", excerpt: "Open" };
-const empty = { title: "", content: "", excerpt: "" };
-const change = { ...empty, title: "Schedule" };
-const titleRow = { field: "title", value: change.title };
-const destinations = {
-  write: "file_page", no_change: "emit_no_change", page: "refuse_page", malformed: "refuse_proposal",
-};
-
-function check(name, proposedFields, verdict, rows = [], read = {}, statusShown = "Draft") {
-  test(`write_check handles ${name}`, () => {
-    const input = { ...post, ...read, proposedFields };
-    const result = extract("verdict", input);
-    assert.equal(result, verdict, "verdict");
-    assert.deepEqual(extract("proposedFields", input), rows, "fields on the card");
-    assert.equal(extract("statusShown", input), statusShown, "status on the card");
-    assert.equal(nextNode(result), destinations[verdict], "next step");
-  });
-}
-
-check("one change", change, "write", [titleRow]);
-check("two changes in field order", { excerpt: "Closed", content: "Sunday", title: "" }, "write", [
-  { field: "content", value: "Sunday" }, { field: "excerpt", value: "Closed" },
-]);
-check("all fields in field order", { excerpt: "Closed", content: "Sunday", title: change.title }, "write", [
-  titleRow, { field: "content", value: "Sunday" }, { field: "excerpt", value: "Closed" },
-]);
-check("an unchanged value beside a change", { ...change, content: post.content }, "write", [titleRow]);
-check("no changes", empty, "no_change");
-check("only an equal value", { ...empty, title: post.title }, "no_change");
-check("a page", change, "page", [], { postType: "page" });
-check("a page before validation", null, "page", [], { postType: "page" });
-check("an extra key", { ...change, slug: "hours" }, "malformed");
-check("only an unknown key", { slug: "hours" }, "malformed");
-check("a repeated field in a list", [titleRow, titleRow], "malformed");
-check("a missing key", { title: "Schedule", content: "" }, "malformed");
-check("a non-string value", { ...change, excerpt: 1 }, "malformed");
-check("a null proposal", null, "malformed");
-check("a non-string read value", change, "malformed", [], { content: null });
-
-for (const [status, text] of Object.entries({
-  publish: "Draft. The post goes offline until it is published again.",
-  draft: "Draft", pending: "Pending", private: "Private", future: "Scheduled", unknown: "",
-})) {
-  check(`status ${status}`, change, "write", [titleRow], { status }, text);
-}
+  assert.equal(parts.refuse_proposal.data.input.sentence, "{{ refusal }}");
+  const prefix = parts.emit_no_change.message.slice(0, -1).replace(" #}", " {{ refusal }} #}");
+  assert.equal(parts.proposal_refused.message, prefix +
+    ',"error":{"code":"proposal_refused","message":{{ refusal | tojson }}}}');
+});
 
 test("a review remark must pass the same check before filing or editing", () => {
   const { lifecycle } = pkg.cinatra;

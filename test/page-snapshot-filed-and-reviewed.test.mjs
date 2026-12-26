@@ -269,9 +269,9 @@ test("S3: the compose step answers the proposed fields and the page form the dis
   const proposed = find(node.outputs, "proposedFields");
   const fields = ["title", "content", "excerpt"];
   assert.equal(proposed.type, "object", "one proposal object");
-  assert.deepEqual(members(proposed), {
-    title: { type: "string" }, content: { type: "string" }, excerpt: { type: "string" },
-  }, "three string values");
+  assert.deepEqual(members(proposed), Object.fromEntries(
+    fields.map((field) => [field, { type: ["string", "null"] }]),
+  ), "three nullable strings");
   assert.deepEqual(proposed.json_schema.required, fields, "all proposal keys are required");
   assert.equal(proposed.json_schema.additionalProperties, false, "no extra proposal keys");
 
@@ -428,7 +428,7 @@ test("S6: the write step follows the review and takes the reviewed page snapshot
   assert.doesNotMatch(step1, /If `content` is empty/, "an empty body is never a failed read");
   assert.doesNotMatch(node.data.system, /Read the post first|call `ewpa\/get-post` \/ `ewpa\/get-page` first/, "no text orders a read before the write");
   const step2 = node.data.system.split("**STEP 2")[1]?.split("**STEP 3")[0] ?? "";
-  assert.match(step2, /The values you write are the records of `proposedFields`/, "the write takes proposedFields");
+  assert.match(step2, /every record in `proposedFields`/, "the write takes proposedFields");
   assert.deepEqual(titles(node.outputs), RUN_OUTPUTS, "the write step keeps its six outputs");
 });
 

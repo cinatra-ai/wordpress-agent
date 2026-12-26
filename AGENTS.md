@@ -24,7 +24,7 @@ Mirrors `agents/drupal-content-editor` structurally but differs in the draft-rev
 
 ## Publishing step
 
-Before page review, `write_check` and `write_branch` refuse page edits and malformed proposals, including repeated or unknown fields, and send only changed values to the card and `edit`. A review remark starts a new run that checks the revised proposal again.
+Before page review, `write_check` and `write_branch` refuse page edits and malformed proposals, including repeated or unknown fields, and send only changed values to the card and `edit`. The agent leaves a field unchanged for `null`, clears it for empty text (the card says “Will be empty”) and refuses an unread post before review. A review remark starts a new run that checks the revised proposal again.
 
 ## A2A input contract
 
