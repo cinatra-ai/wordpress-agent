@@ -409,7 +409,7 @@ function snapshot(content, after, overrides = {}) {
     input: JSON.stringify(post), encoding: "utf8",
   }));
   assert.equal(pages.length, 1);
-  assert.equal(pages[0].title, post.title.trim() ? post.title : post.postId);
+  assert.equal(pages[0].title, post.proposedFields.title ?? (post.title.trim() ? post.title : post.postId));
   const { content: text } = pages[0];
   assert.ok(parseCmsPage(text).ok, text);
   const form = JSON.parse(text);
@@ -422,7 +422,7 @@ function snapshot(content, after, overrides = {}) {
   return form;
 }
 
-test("a title change files the old title and the site's edit address", () => {
+test("a title change files the item under the new title, with the page's old title and edit address in it", () => {
   const form = snapshot("", null, { proposedFields: { title: "New hours" } });
   assert.deepEqual(form.page, {
     title: "Hours", address: "https://example.org/hours/?day=1",
