@@ -247,6 +247,9 @@ for (const [name, overrides, verdict, refusal, answer] of cases) {
     assert.equal(checked.pages.length, 1);
     const page = JSON.parse(checked.pages[0].content);
     assert.equal(page.page.address, input.address === url ? url : null);
+    // The filed page holds exactly what the saving step hands to the site.
+    const { agent_run_id, ...call } = values;
+    assert.deepEqual(page.cinatraCall, call);
     // The review names the page as it will be: a changed title is the new one.
     assert.equal(checked.pages[0].title, answer.title ?? (input.title || input.postId));
     assert.deepEqual([...new Set(page.excerpts.map(e => e.region))], checked.changes.map(c => c.field));

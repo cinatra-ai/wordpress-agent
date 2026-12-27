@@ -269,7 +269,7 @@ test("S3: the compose step answers the proposed fields only", () => {
     assertEdgeFrom(output === "missingFields" ? "write_check_wrap" : "compose_change", output, "read_page");
 
   const form = snapshot("old", "new");
-  assert.deepEqual(Object.keys(form).sort(), ["cinatraCmsPage", "excerpts", "page", "system"]);
+  assert.deepEqual(Object.keys(form).sort(), ["cinatraCall", "cinatraCmsPage", "excerpts", "page", "system"]);
   assert.deepEqual(Object.keys(form.page).sort(), ["address", "cmsAddress", "title"]);
   assert.deepEqual(Object.keys(form.excerpts[0]).sort(), ["kind", "level", "position", "proposed", "published", "region"]);
   const fixture = parseCmsPage(JSON.stringify(WORDPRESS_FIXTURE_FORM));
@@ -288,6 +288,7 @@ test("S4: the filing step files the page snapshot, and the manifest declares wha
   assert.equal(input.objectTypeId, SNAPSHOT_TYPE);
   assert.equal(input.declaredMime, "application/json");
   assert.equal(input.node_id, "file_page", "the filing step names its own step");
+  assert.equal(node.metadata.cinatra.rewriteStep, "compose_change", "the step whose model wrote the change");
   assert.ok(!("title" in input));
   assert.equal(input.memberContentField, "content");
   assert.equal(input.memberTitleField, "title");
