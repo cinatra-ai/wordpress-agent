@@ -6,7 +6,7 @@
 // and so the run, as failed when the step answers a non-empty top-level
 // `error.code`, unless the step's data lists that code in
 // `completed_error_codes`. The read step lists no such code, and it runs
-// before the filing step on the one road of the flow, so a failed read files
+// before the filing step on every path, so a failed read files
 // no page snapshot.
 //
 // Three arms: R1 the read step declares the error output, its instructions
@@ -19,12 +19,13 @@
 // rule for a failed envelope or for missing content, empty the code after a
 // failure, invert a condition or tell the step to go on; the rest of the step
 // (name, inputs, outputs and their schemas, metadata) is pinned too, the
-// step's data holds no other key, and no step but the write step (which
-// answers its own codes of the same names, and runs only after the read)
+// step's data holds no other key, and no step but the save result step (which
+// reports call_failed, and runs only after the read)
 // names those codes; R2 the read step lists no completed code and no model
 // step lists a code the read step answers; R3 every step after the read, the
-// review, write, output and end steps among them, is reached only through the
-// read step (the walk names no step but the read step, so a renamed step
+// review, write and output steps among them, is reached only through the
+// read step (the post id check in front of the read and its refusal are the
+// named exceptions) (the walk names no step but the read step, so a renamed step
 // passes), and every control edge names both of its ends.
 //
 // R1 is an allow-list over ALL of the text, never a deny-list over classes of
@@ -53,8 +54,8 @@ const parts = oas.$referenced_components ?? {};
 
 const LLM_BRIDGE_PATH = "/api/llm-bridge";
 const READ = "read_page";
-// The write step answers its own codes of the same names; it runs only after the read (R3).
-const WRITE = "edit";
+// The save result step reports call_failed; it runs only after the read (R3).
+const WRITE = "write_result";
 // The read step's failure codes, and any spelling of them (a space, hyphen or underscore between the words).
 const FAILURE_CODES = ["unsupported_post_type", "call_failed"];
 const NAMES_A_FAILURE_CODE = /unsupported[\s_-]*post[\s_-]*type|call[\s_-]*failed/i;
@@ -96,7 +97,7 @@ const READ_SYSTEM = [
   "",
   "## How you reach WordPress",
   "",
-  "You do not have any `wordpress_post_*` tools. You have exactly one WordPress call primitive, `wordpress_site_tool_call`, which forwards a `toolName` + `args` to the connected site's own MCP ability catalog and returns that ability's raw response UNCHANGED \u2014 an envelope shaped `{ \"success\": boolean, \"data\": {...} }` on success. You also have `wordpress_site_tools_list` to discover the site's catalog, but for this step you never need it \u2014 the two abilities below are always the right ones.",
+  "You do not have any `wordpress_post_*` tools. You have exactly one WordPress call primitive, `wordpress_site_tool_call`, which forwards a `toolName` + `args` to the connected site's own MCP ability catalog and returns that ability's raw response UNCHANGED \u2014 an envelope shaped `{ \"success\": boolean, \"data\": {...} }` on success.",
   "",
   "Call these two abilities, always via `wordpress_site_tool_call` with `instanceId` (from the inputs), `toolName`, and `args`:",
   "- `ewpa/get-post` \u2014 read a post by id. `args: { post_id: <number> }`",
@@ -115,6 +116,7 @@ const READ_SYSTEM = [
   "   - excerpt: `data.post_excerpt`, then `data.excerpt`",
   "   - status: `data.post_status`, then `data.status`",
   "   - address: `data.permalink`, then `data.link` \u2014 the post's own public address; the empty string when neither is present.",
+  "   For `title`, `content`, `excerpt` and `status`, list each field absent from every name in its list in `missingFields`. If `data.password_protected` is true, also list `content` and `excerpt` individually when their value is empty. Use '' for each listed text output and report the gap only in `missingFields`. Absent content still fails the read. On a complete or failed read, return `missingFields` as `[]`.",
   "",
   "## Steps",
   "",
@@ -124,9 +126,9 @@ const READ_SYSTEM = [
   "",
   "## The result",
   "",
-  "Fill the declared output fields: `postId`, `instanceId` and `postType` as the inputs gave them; `title`, `content`, `excerpt` and `status` exactly as read (Rule 3; the empty string for an absent excerpt); `address` per Rule 3; and `error`. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
+  "Return `instanceId` and `postType` as given. On success, return the id from Rule 3 as the string `postId`, or '' if absent. On failure, return the requested `postId`. Return `title`, `content`, `excerpt`, `status` and `address` per Rule 3. List absent or hidden fields only in `missingFields` and put '' in their text outputs. Return `missingFields` as `[]` on a complete or failed read. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
 ].join("\n");
-const READ_SYSTEM_SHA256 = "a7288c77d29d5b08828a43fd4e54b75c69f04200c1c5cc23f3687e2f6de5086f";
+const READ_SYSTEM_SHA256 = "887c64c9827c1dea3c90cda0fd67a00407ecc6042d50442bc16525cacdd5187d";
 const READ_USER = [
   "Read the WordPress post now and fill the declared output fields.",
   "Inputs:",
@@ -164,6 +166,9 @@ const READ_STEP_REST = {
     { title: "excerpt", type: "string" },
     { title: "status", type: "string" },
     { title: "address", type: "string" },
+    { title: "missingFields", type: "array", json_schema: {
+      items: { type: "string", enum: ["title", "content", "excerpt", "status"] },
+    } },
     { title: "error", type: "object", json_schema: { properties: { code: { type: "string" }, message: { type: "string" } } } },
   ],
   metadata: { cinatra: { riskClass: "read_only", requiresApproval: false, packageName: "@cinatra-ai/wordpress-agent", description: "The agent reads the page." } },
@@ -248,12 +253,12 @@ test("R1: the read step assigns each failure code to its failure condition, by i
     2,
     "unsupported_post_type occurs twice in the read step's instructions, in Step 0 and in the assignment",
   );
-  // No step but the read and write steps, and nothing outside the steps, names the read step's failure codes.
+  // No step but the read and save result steps, and nothing outside the steps, names the read step's failure codes.
   const elsewhere = stringsOf({ ...oas, $referenced_components: { ...parts, [READ]: undefined, [WRITE]: undefined } }, "")
     .filter(([, value]) => NAMES_A_FAILURE_CODE.test(value))
     .map(([at]) => at);
-  assert.deepEqual(elsewhere, [], "no text outside the read and write steps names unsupported_post_type or call_failed");
-  assert.ok(parts[WRITE], "the write step keeps its id");
+  assert.deepEqual(elsewhere, [], "no text outside the read and save result steps names unsupported_post_type or call_failed");
+  assert.ok(parts[WRITE], "the save result step keeps its id");
 });
 
 
@@ -303,17 +308,18 @@ test("R3: every step after the read step is reached only through the read step",
     }
   }
   assert.ok(
-    edges.some((edge) => edge.from_node.$component_ref === startId && edge.to_node.$component_ref === READ),
-    "the start leads to the read step",
+    edges.some((edge) => edge.from_node.$component_ref === "id_branch" && edge.to_node.$component_ref === READ),
+    "the accepted post id leads to the read step",
   );
   // No later step is named here: the walk reads edges only, so a renamed or a
   // new step passes while a bypass of the read does not (the step ids and the
-  // eight edges are pinned by S1 of test/page-snapshot-filed-and-reviewed.test.mjs).
-  // The allow-list half: nothing but the start itself is reached without the
-  // read step, so a new step or edge cannot bypass the read unnamed.
+  // control edges are pinned by S1 of test/page-snapshot-filed-and-reviewed.test.mjs).
+  // The allow-list half: only the start, the post id check in front of the read
+  // and its refusal are reached without the read step, so a new step or edge
+  // cannot bypass the read unnamed.
   assert.deepEqual(
     [...seen],
-    [startId],
-    "no step is reached from the start without passing the read step",
+    [startId, "id_check_wrap", "id_check", "id_branch", "refuse_id", "id_refused", "end"],
+    "no other step is reached from the start without passing the read step",
   );
 });
