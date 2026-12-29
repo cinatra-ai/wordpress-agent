@@ -45,8 +45,9 @@ function render(values) {
 
 function prepare(input) {
   const sources = {
-    start: { postId: input.postId, instanceId: input.instanceId, cinatra_run_id: input.cinatra_run_id ?? id },
-    read_page: outputs("read_page", { ...input, postId: input.readPostId ?? input.postId, instanceId: "other" }),
+    start: { postId: input.postId, instanceId: input.instanceId, postType: input.requestedType, cinatra_run_id: input.cinatra_run_id ?? id },
+    read_page: outputs("read_page", { ...input, postId: input.readPostId ?? input.postId,
+      instanceId: "readInstanceId" in input ? input.readInstanceId : input.instanceId }),
     compose_change: { ...outputs("compose_change", input), pageForm: input.pageForm },
   };
   const output = render(inputs("write_check_wrap", sources));
@@ -116,6 +117,14 @@ const cases = [
     { post_id: 42, content: "\nTuesday" }],
   ["post id positive", { postId: "007", readPostId: "7" }, "write", "", { ...title, post_id: 7 }],
   ["another post", { readPostId: "43" }, ...unread],
+  ["the same post id of another site", { readInstanceId: "other" }, ...unread],
+  ["site not answered by the read", { readInstanceId: undefined }, ...unread],
+  ["site answered empty", { readInstanceId: "" }, ...unread],
+  ["a page asked for and read as a post", { requestedType: "page" }, "page", ""],
+  ["a post asked for and read as a page", { requestedType: "post", postType: "page" }, "page", ""],
+  ["another type asked for and read as a post", { requestedType: "product" }, ...unread],
+  ["the read reports an error beside its fields", { error: { code: "not_found", message: "No post" } }, ...unread],
+  ["the read reports an empty error", { error: { code: "", message: "" } }, ...write],
   ["missing read id", { readPostId: "" }, ...unread],
   ["instance id missing", { instanceId: undefined }, ...unread],
   ["instance id null", { instanceId: null }, ...unread],

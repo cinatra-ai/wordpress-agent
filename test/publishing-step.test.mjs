@@ -57,9 +57,10 @@ test("the check compares proposed fields with the read and has no status of its 
   assert.equal(parts.write_branch.component_type, "BranchingNode");
   for (const key of ["postId", "instanceId", "readPostId", "cinatra_run_id", "address", "postType", "status", "title", "content", "excerpt", "missingFields", "proposedFields"]) {
     const start = ["instanceId", "postId", "cinatra_run_id"].includes(key);
+    const renamed = { readPostId: "postId", readInstanceId: "instanceId", readError: "error", requestedType: "postType" };
     assertSource(wrap.id, key, key === "proposedFields" ? "compose_change" : start ? "start" : "read_page",
-      key === "readPostId" ? "postId" : key);
-    assert.deepEqual(wrap.inputs.find(({ title }) => title === key).default, ["title", "content", "excerpt", "proposedFields"].includes(key) ? undefined : key === "missingFields" ? ["status"] : "", `default for ${key}`);
+      renamed[key] ?? key);
+    assert.deepEqual(wrap.inputs.find(({ title }) => title === key).default, ["title", "content", "excerpt", "proposedFields"].includes(key) ? undefined : key === "missingFields" ? ["status"] : key === "readError" ? {} : "", `default for ${key}`);
     assert.ok(wrap.template.includes(`"${key}": {{ ${key} | tojson | replace('\`', '\\\\u0060') }}`), key);
   }
   assertSource(check.id, "text", wrap.id, "output");
@@ -85,10 +86,10 @@ test("end has defaults for skipped edits and every input has at most one source"
   }
 });
 
-test("the early messages use the read IDs and the page refusal matches the start description", () => {
+test("the early messages use the requested IDs and the page refusal matches the start description", () => {
   for (const id of ["emit_no_change", "page_refused", "proposal_refused"]) {
     assert.equal(parts[id].component_type, "OutputMessageNode", id);
-    for (const key of ["postId", "instanceId"]) assertSource(id, key, "read_page");
+    for (const key of ["postId", "instanceId"]) assertSource(id, key, "start");
   }
   const sentence = "Pages can be read but cannot be edited by this agent.";
   const postType = parts.start.inputs.find(({ title }) => title === "postType");

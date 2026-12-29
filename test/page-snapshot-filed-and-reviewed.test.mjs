@@ -402,7 +402,7 @@ test("S8: the page snapshot is filed during the run, and the end node binds no a
 
 function snapshot(content, after, overrides = {}) {
   const post = {
-    instanceId: "site", postId: "42", readPostId: "42", postType: "post", status: "draft",
+    instanceId: "site", readInstanceId: "site", postId: "42", readPostId: "42", postType: "post", status: "draft",
     title: "Hours", address: "https://example.org/hours/?day=1", content, excerpt: "",
     proposedFields: { content: after }, missingFields: [], cinatra_run_id: "A-B123456789", ...overrides,
   };
@@ -492,9 +492,24 @@ test("folding keeps a changed excerpt and title as their own rows", () => {
   assert.match(form.excerpts.at(-2).proposed, /new249$/);
 });
 
+test("an inline element adds no space; a block border and a line break do", () => {
+  for (const [after, words] of [
+    ["<p>Now<wbr>here</p>", "Nowhere"],
+    ["<p>Now<span>he</span>re</p>", "Nowhere"],
+    ["<p>Now<font color=\"red\">here</font> and <kbd>the</kbd><abbr>re</abbr></p>", "Nowhere and there"],
+    ["<p>Now<a href=\"/x\">here</a><!-- note -->!</p>", "Nowhere!"],
+    ["<p>Now<br>here</p>", "Now here"],
+    ["<p>Now<br/>here</p>", "Now here"],
+    ["<div>Now</div><div>here</div>", "Now here"],
+    ["<table><tr><td>Now</td><td>here</td></tr></table>", "Now here"],
+  ]) assert.deepEqual(body("<p>Old</p>", after).map(row => row[4]), [words], after);
+});
+
 test("every markup difference is visible and all proposed words survive", () => {
   const pieces = ["<p>A</p>", "<li>B</li>", "<h6>C</h6>", "[hours]", "<img>", "<!-- x -->", "<div>D</div>"];
-  const words = s => s.replace(/<!--.*?-->|<[^>]+>/g, " ").trim().replace(/\s+/g, " ");
+  // A block element or a line break parts words; an inline element does not.
+  const words = s => s.replace(/<!--.*?-->/g, "").replace(/<\/?(?:p|li|h6|div)>/g, " ").replace(/<[^>]+>/g, "")
+    .trim().replace(/\s+/g, " ");
   for (const first of pieces) for (const last of pieces) {
     const after = first + last;
     const before = "<p>Old</p><p>Text</p>";
