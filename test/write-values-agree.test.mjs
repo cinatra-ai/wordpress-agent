@@ -329,9 +329,10 @@ test("the filed words come from the save arguments even if the model describes a
   const { pages } = inputs("file_page", sources);
   assert.equal(pages.length, 1);
   const form = JSON.parse(pages[0].content);
-  const words = s => s.replace(/<[^>]+>/g, " ").replaceAll("&amp;", "&").trim().replace(/\s+/g, " ");
+  // The rows hold the saved text as written; a run of spaces is shown as signs.
+  const shown = { title: "New ␣␣␣ hours", content: args.content, excerpt: "Come ␣␣ in" };
   assert.deepEqual(form.excerpts, fields.map(region => ({
     region, position: 0, kind: region === "title" ? "heading" : "paragraph",
-    level: region === "title" ? 1 : null, published: post[region], proposed: words(args[region]),
+    level: region === "title" ? 1 : null, published: post[region], proposed: shown[region],
   })));
 });

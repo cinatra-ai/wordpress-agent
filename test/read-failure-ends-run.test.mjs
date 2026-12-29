@@ -23,8 +23,9 @@
 // reports call_failed, and runs only after the read)
 // names those codes; R2 the read step lists no completed code and no model
 // step lists a code the read step answers; R3 every step after the read, the
-// review, write, output and end steps among them, is reached only through the
-// read step (the walk names no step but the read step, so a renamed step
+// review, write and output steps among them, is reached only through the
+// read step (the post id check in front of the read and its refusal are the
+// named exceptions) (the walk names no step but the read step, so a renamed step
 // passes), and every control edge names both of its ends.
 //
 // R1 is an allow-list over ALL of the text, never a deny-list over classes of
@@ -307,17 +308,18 @@ test("R3: every step after the read step is reached only through the read step",
     }
   }
   assert.ok(
-    edges.some((edge) => edge.from_node.$component_ref === startId && edge.to_node.$component_ref === READ),
-    "the start leads to the read step",
+    edges.some((edge) => edge.from_node.$component_ref === "id_branch" && edge.to_node.$component_ref === READ),
+    "the accepted post id leads to the read step",
   );
   // No later step is named here: the walk reads edges only, so a renamed or a
   // new step passes while a bypass of the read does not (the step ids and the
   // control edges are pinned by S1 of test/page-snapshot-filed-and-reviewed.test.mjs).
-  // The allow-list half: nothing but the start itself is reached without the
-  // read step, so a new step or edge cannot bypass the read unnamed.
+  // The allow-list half: only the start, the post id check in front of the read
+  // and its refusal are reached without the read step, so a new step or edge
+  // cannot bypass the read unnamed.
   assert.deepEqual(
     [...seen],
-    [startId],
-    "no step is reached from the start without passing the read step",
+    [startId, "id_check_wrap", "id_check", "id_branch", "refuse_id", "id_refused", "end"],
+    "no other step is reached from the start without passing the read step",
   );
 });

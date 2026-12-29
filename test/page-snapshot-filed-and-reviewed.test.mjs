@@ -17,6 +17,9 @@ const LLM_BRIDGE_PATH = "/api/llm-bridge";
 const GATE = "page_review_gate";
 const BEFORE_BRANCH = [
   "start",
+  "id_check_wrap",
+  "id_check",
+  "id_branch",
   "read_page",
   "compose_change",
   "write_check_wrap",
@@ -24,7 +27,7 @@ const BEFORE_BRANCH = [
   "write_branch",
 ];
 const STEPS = [
-  ...BEFORE_BRANCH, "emit_no_change", "refuse_page", "page_refused", "refuse_proposal", "proposal_refused",
+  ...BEFORE_BRANCH, "refuse_id", "id_refused", "emit_no_change", "refuse_page", "page_refused", "refuse_proposal", "proposal_refused",
   "file_page", GATE, "edit", "write_result_wrap", "write_result", "emit_output", "end",
 ];
 const RUN_OUTPUTS = ["postId", "instanceId", "proposalId", "changeSetId", "changes", "error"];
@@ -209,7 +212,14 @@ test("S1: the flow checks changes before page review", () => {
   assert.deepEqual(
     oas.control_flow_connections.map((e) => [e.from_node.$component_ref, e.to_node.$component_ref]),
     [
-      ...BEFORE_BRANCH.slice(1).map((id, index) => [BEFORE_BRANCH[index], id]),
+      ["start", "id_check_wrap"],
+      ["id_check_wrap", "id_check"],
+      ["id_check", "id_branch"],
+      ["id_branch", "refuse_id"],
+      ["refuse_id", "id_refused"],
+      ["id_refused", "end"],
+      ["id_branch", "read_page"],
+      ...BEFORE_BRANCH.slice(5).map((id, index) => [BEFORE_BRANCH[index + 4], id]),
       ["write_branch", "emit_no_change"],
       ["emit_no_change", "end"],
       ["write_branch", "refuse_page"],
@@ -452,128 +462,101 @@ function body(before, after) {
     [position, kind, level, published, proposed]);
 }
 
-test("middle paragraph, heading level, table, plain text and entities", () => {
-  const middle = s => `<h2>One</h2>${s}<p>Three</p>`;
-  for (const wrap of [s => `<p>${s}</p>`, s => `<table><tr><td>${s}</td></tr></table>`, s => s]) {
-    assert.deepEqual(body(middle(wrap("Two")), middle(wrap("Second"))),
-      [[1, "paragraph", null, "Two", "Second"]]);
+// A row holds the page text as written, from the first line that differs to the last.
+const contentRow = (before, after) => {
+  const rows = snapshot(before, after).excerpts;
+  assert.equal(rows.length, 1);
+  return [rows[0].position, rows[0].published, rows[0].proposed];
+};
+
+test("a changed image beside changed text stands in the row as markup", () => {
+  for (const gap of ["", "\n"]) {
+    const page = (image, text) => `<figure><img src="${image}"></figure>${gap}<p>${text}</p>`;
+    assert.deepEqual(contentRow(page("/a", "Old"), page("/b", "New")), [0, page("/a", "Old"), page("/b", "New")]);
   }
-  assert.deepEqual(body("<h2>Hours</h2>", "<h4>Hours</h4>"), [[0, "heading", 4, "<h2>Hours</h2>", "<h4>Hours</h4>"]]);
-  assert.deepEqual(body("Old", "<!-- a --> &amp; &lt; &gt; &quot; &#39; &apos;&nbsp;&#65; &#x1F600;"),
-    [[0, "paragraph", null, "Old", "& < > \" ' ' A 😀"]]);
 });
 
-test("list changes keep the positions of matching items in the merged list", () => {
-  const list = s => "<ul>" + [...s].map(x => `<li>${x}</li>`).join("") + "</ul>";
-  const item = (i, a, b) => [i, "list-item", null, a, b];
-  assert.deepEqual(body(list("AC"), list("ABC")), [item(1, "", "B")]);
-  assert.deepEqual(body(list("ABC"), list("AC")), [item(1, "B", "")]);
-  assert.deepEqual(body(list("ABCDE"), list("ACDBE")), [item(1, "B", ""), item(4, "", "B")]);
+test("the row is the differing lines, and the rest of both texts is equal", () => {
+  const line = (text) => `<p>${text}</p>`;
+  const page = (...texts) => texts.map(line).join("\n");
+  assert.deepEqual(contentRow(page("A", "Old", "C"), page("A", "New", "C")), [1, line("Old"), line("New")]);
+  assert.deepEqual(contentRow(page("A", "C"), page("A", "B", "C")), [1, "", line("B")]);
+  assert.deepEqual(contentRow(page("A", "B", "C"), page("A", "C")), [1, line("B"), ""]);
+  assert.deepEqual(contentRow(page("A", "Old", "B", "Old", "C"), page("A", "New", "B", "New", "C")),
+    [1, page("Old", "B", "Old"), page("New", "B", "New")]);
+  for (const [before, after] of [
+    ['<a href="/a">A</a>', '<a href="/b">A</a>'],
+    ["<p>Open!</p>", "<p><strong>Open</strong>!</p>"],
+    ['<!-- wp:search {"label":"Find"} /-->', '<!-- wp:search {"label":"Seek"} /-->'],
+    ['<!-- wp:heading {"level":2} -->', '<!-- wp:heading {"level":3} -->'],
+    ["<p>Old</p>", "<iframe src=\"/x\"></iframe><p>Old</p>"],
+    ["<p>A &amp; B</p>", "<p>A & B</p>"],
+  ]) assert.deepEqual(contentRow(before, after), [0, before, after], after);
 });
 
-test("markup alone yields a row that shows the markup, including leading and trailing markup", () => {
-  for (const [before, after, position, published, proposed] of [
-    ["<p>A</p>", "<p><b>A</b></p>", 0, "<p>A</p>", "<p><b>A</b></p>"],
-    ["<p>Open!</p>", "<p><strong>Open</strong>!</p>", 0, "<p>Open!</p>", "<p><strong>Open</strong>!</p>"],
-    ['<a href="/a">A</a>', '<a href="/b">A</a>', 0, '<a href="/a">A</a>', '<a href="/b">A</a>'],
-    ["<img src='a'>", "<img src='b'>", 0, "<img src='a'>", "<img src='b'>"],
-    ["<p>A</p><p>B</p>", "<p>A</p><!-- new --><p>B</p>", 1, "<p>B</p>", "<!-- new --><p>B</p>"],
-    ["<p>A</p>", "<p>A</p><iframe></iframe>", 0, "<p>A</p>", "<p>A</p><iframe></iframe>"],
-  ]) assert.deepEqual(body(before, after), [[position, "paragraph", null, published, proposed]]);
+test("what goes out is the changed fields, each as its row shows it", () => {
+  const post = {
+    instanceId: "site", readInstanceId: "site", postId: "42", readPostId: "42", postType: "post", status: "draft",
+    title: "Hours", address: "", content: "<p>Old</p>", excerpt: "Short", missingFields: [], cinatra_run_id: "run",
+    proposedFields: { title: "Times", content: "<p>New</p>", excerpt: null },
+  };
+  const run = (program) => JSON.parse(execFileSync("jq", [program], { input: JSON.stringify(post), encoding: "utf8" }));
+  const { excerpts, cinatraCall } = JSON.parse(run(parts.write_check.output_values.pages)[0].content);
+  assert.deepEqual(JSON.parse(cinatraCall.argsJson), { post_id: 42, title: "Times", content: "<p>New</p>" });
+  assert.deepEqual(excerpts.map((e) => [e.region, e.kind, e.level, e.published, e.proposed]), [
+    ["title", "heading", 1, "Hours", "Times"],
+    ["content", "paragraph", null, "<p>Old</p>", "<p>New</p>"],
+  ]);
 });
 
-test("250 changed blocks fold into 200 excerpts", () => {
-  const labels = prefix => Array.from({ length: 250 }, (_, i) => prefix + i);
-  const markup = prefix => labels(prefix).map(x => `<h3>${x}</h3>`).join("");
-  const rows = body(markup("old"), markup("new"));
-  assert.equal(rows.length, 200);
-  assert.deepEqual(rows[199], [199, "paragraph", null,
-    labels("old").slice(199).join(" "), labels("new").slice(199).join(" ")]);
+test("a very long line stands in the row whole", () => {
+  const long = (end) => `<p>${"word ".repeat(5000)}${end}</p>`;
+  assert.deepEqual(contentRow(long("old"), long("new")), [0, long("old"), long("new")]);
 });
 
-test("folding keeps a changed excerpt and title as their own rows", () => {
-  const markup = prefix => Array.from({ length: 250 }, (_, i) => `<h3>${prefix}${i}</h3>`).join("");
-  const form = snapshot(markup("old"), markup("new"),
-    { excerpt: "Open", proposedFields: { title: "Times", content: markup("new"), excerpt: "Closed" } });
-  assert.equal(form.excerpts.length, 200);
-  assert.deepEqual(form.excerpts.map(e => e.region).filter((r, i, all) => r !== all[i - 1]), ["title", "content", "excerpt"]);
-  const last = form.excerpts.at(-1);
-  assert.deepEqual([last.published, last.proposed], ["Open", "Closed"]);
-  assert.match(form.excerpts.at(-2).proposed, /new249$/);
-});
-
-test("an inline element adds no space; a block border and a line break do", () => {
-  for (const [after, words] of [
-    ["<p>Now<wbr>here</p>", "Nowhere"],
-    ["<p>Now<span>he</span>re</p>", "Nowhere"],
-    ["<p>Now<font color=\"red\">here</font> and <kbd>the</kbd><abbr>re</abbr></p>", "Nowhere and there"],
-    ["<p>Now<a href=\"/x\">here</a><!-- note -->!</p>", "Nowhere!"],
-    ["<p>Now<br>here</p>", "Now here"],
-    ["<p>Now<br/>here</p>", "Now here"],
-    ["<div>Now</div><div>here</div>", "Now here"],
-    ["<table><tr><td>Now</td><td>here</td></tr></table>", "Now here"],
-  ]) assert.deepEqual(body("<p>Old</p>", after).map(row => row[4]), [words], after);
-});
-
-const paragraph = text => `<!-- wp:paragraph -->\n<p>${text}</p>\n<!-- /wp:paragraph -->`;
-const document = (...blocks) => blocks.join("\n\n");
-const heading = level => `<!-- wp:heading {"level":${level}} -->\n<h${level}>Times</h${level}>\n<!-- /wp:heading -->`;
-const link = to => paragraph(`<a href="${to}">Prices</a>`);
-
-test("an ordinary block edit files only rows whose words differ", () => {
-  const [a, b, c] = ["A", "B", "C"].map(paragraph);
-  const words = (before, after) => snapshot(before, after).excerpts.map(e => [e.published, e.proposed]);
-  assert.deepEqual(words(document(a, b), document(a, b, c)), [["", "C"]]);
-  assert.deepEqual(words(document(a, b, c), document(a, b)), [["C", ""]]);
-  assert.deepEqual(words(document(a, b), document(c, a, b)), [["", "C"]]);
-  assert.deepEqual(words(a, document(a, "<h2>Hours</h2>")), [["", "Hours"]]);
-  assert.deepEqual(words(document(paragraph("Open Monday"), link("/a")), document(paragraph("Open Tuesday"), link("/b"))),
-    [["Open Monday", "Open Tuesday"],
-      [link("/a").replace(/\n/g, " "), link("/b").replace(/\n/g, " ")]]);
-});
-
-test("a change without a change of words shows the markup, or the spaces", () => {
-  for (const [before, after, shows] of [
-    [heading(2), heading(3), /<h3>Times<\/h3>/],
-    [link("/a"), link("/b"), /href="\/b"/],
-    [paragraph('A <img src="/one.png">'), paragraph('A <img src="/two.png">'), /two\.png/],
-    ['<!-- wp:search {"label":"Find"} /-->', '<!-- wp:search {"label":"Seek"} /-->', /"label":"Seek"/],
-    ["<p>A</p>", "<p>A</p>\n", /␣|↵|<p>/],
-  ]) {
-    const rows = snapshot(before, after).excerpts;
-    assert.ok(rows.some(row => shows.test(row.proposed)), after);
-  }
-  const title = snapshot("", null, { title: "Open today", proposedFields: { title: "Open  today" } });
-  assert.deepEqual([title.excerpts[0].published, title.excerpts[0].proposed], ["Open␣today", "Open␣␣today"]);
-});
-
-test("one kind of white space replaced by another stays a row the view draws", () => {
+test("a change of white space only is shown as signs", () => {
   const title = (from, to) => snapshot("", null, { title: from, proposedFields: { title: to } }).excerpts
-    .map(e => [e.published, e.proposed]);
+    .map((e) => [e.published, e.proposed]);
+  assert.deepEqual(title("Open today", "Open  today"), [["Open␣today", "Open␣␣today"]]);
   assert.deepEqual(title("10\u00a0km", "10 km"), [["10⍽km", "10␣km"]]);
-  assert.deepEqual(title("10 km", "10\u00a0km"), [["10␣km", "10⍽km"]]);
   assert.deepEqual(title("10\ufeffkm", "10 km"), [["10[U+FEFF]km", "10␣km"]]);
-  assert.deepEqual(body("10\u00a0km far", "10 km far").map(row => row.slice(3)), [["10⍽km␣far", "10␣km␣far"]]);
-  assert.deepEqual(body("<p>10\u00a0km</p><p>x</p>", "<p>10 km</p><p>y</p>").map(row => row.slice(3)),
-    [["<p>10⍽km</p>", "<p>10␣km</p>"], ["x", "y"]]);
-  for (const space of "\t\n\u000b\f\r\u00a0\u1680\u2000\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff") {
-    assert.equal(body(`<p>a${space}b</p>`, "<p>a b</p>").length, 1, space.codePointAt(0).toString(16));
+  assert.deepEqual(contentRow("<p>A</p>", "<p>A</p>\n"), [0, "<p>A</p>", "<p>A</p>↵"]);
+  assert.deepEqual(contentRow("a\n\nb", "a\nb"), [1, "↵", ""]);
+  for (const space of "\t\u000b\f\r\u00a0\u1680\u2000\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff") {
+    contentRow(`<p>a${space}b</p>`, "<p>a b</p>");
   }
 });
 
-test("every markup difference is visible and all proposed words survive", () => {
-  const pieces = ["<p>A</p>", "<li>B</li>", "<h6>C</h6>", "[hours]", "<img>", "<!-- x -->", "<div>D</div>"];
-  // A block element or a line break parts words; an inline element does not.
-  const words = s => s.split(/(<[^>]*>)/)
-    .map((part, i) => i % 2 === 0 ? part : /^<\/?(?:p|li|h6|div)>$/.test(part) ? " " : "")
-    .join("").trim().replace(/\s+/g, " ");
+test("white space beside another change is shown as signs, and so is a character nobody can see", () => {
+  assert.deepEqual(contentRow("<pre>a  b</pre> old", "<pre>a b</pre> new").slice(1),
+    ["<pre>a ␣␣ b</pre> old", "<pre>a b</pre> new"]);
+  assert.deepEqual(contentRow("pay old", "pay\u200b new\u202e").slice(1), ["pay old", "pay[U+200B] new[U+202E]"]);
+  assert.deepEqual(contentRow("a b", "a␣b").slice(1), ["a b", "a␣b"]);
+});
+
+test("every change stays a row the view draws", () => {
+  const pieces = ["<p>A</p>", "<li>B</li>", "[hours]", "<img>", "<!-- x -->", "", "\n", " ", "␣", "\u00a0"];
   for (const first of pieces) for (const last of pieces) {
-    const after = first + last;
-    const before = "<p>Old</p><p>Text</p>";
-    const rows = body(before, after);
-    assert.ok(rows.length > 0);
-    assert.equal(rows.map(row => row[4]).filter(Boolean).join(" "), words(after));
-    assert.equal(rows.map(row => row[3]).filter(Boolean).join(" "), words(before));
-    assert.ok(body(after, after + "<!-- revised -->").length > 0);
+    const before = `<p>x</p>\n${first}<p>y</p>`;
+    const after = `<p>x</p>\n${last}<p>y</p>`;
+    if (first === last) continue;
+    assert.ok(snapshot(before, after).excerpts.length === 1, JSON.stringify([first, last]));
   }
+});
+
+test("a post id a number cannot hold exactly is refused before anything is read", () => {
+  const verdict = (postId) => JSON.parse(execFileSync("jq", [parts.id_check.output_values.verdict],
+    { input: JSON.stringify({ postId }), encoding: "utf8" }));
+  for (const id of ["1", "42", "000000000000000000042", "9007199254740991"]) assert.equal(verdict(id), "ok", id);
+  for (const id of ["9007199254740992", "9007199254740993", "90071992547409910", "0", "", "x", "4 2", "-1", 42]) {
+    assert.equal(verdict(id), "refused", String(id));
+  }
+  const next = (from) => oas.control_flow_connections.filter((e) => e.from_node.$component_ref === from)
+    .map((e) => [e.from_branch ?? "", e.to_node.$component_ref]);
+  assert.deepEqual(next("start"), [["", "id_check_wrap"]]);
+  assert.deepEqual(next("id_check_wrap"), [["", "id_check"]]);
+  assert.deepEqual(next("id_check"), [["", "id_branch"]]);
+  assert.deepEqual(next("id_branch"), [["default", "refuse_id"], ["ok", "read_page"]]);
+  assert.deepEqual(next("refuse_id"), [["", "id_refused"]]);
+  assert.equal(parts.refuse_id.data.tool, "run_refuse");
 });

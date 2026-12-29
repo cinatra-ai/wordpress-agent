@@ -83,6 +83,15 @@
       "$component_ref": "start"
     },
     {
+      "$component_ref": "id_check_wrap"
+    },
+    {
+      "$component_ref": "id_check"
+    },
+    {
+      "$component_ref": "id_branch"
+    },
+    {
       "$component_ref": "read_page"
     },
     {
@@ -96,6 +105,12 @@
     },
     {
       "$component_ref": "write_branch"
+    },
+    {
+      "$component_ref": "refuse_id"
+    },
+    {
+      "$component_ref": "id_refused"
     },
     {
       "$component_ref": "emit_no_change"
@@ -137,10 +152,72 @@
   "control_flow_connections": [
     {
       "component_type": "ControlFlowEdge",
-      "name": "start_to_read_page",
+      "name": "start_to_id_check_wrap",
       "from_node": {
         "$component_ref": "start"
       },
+      "to_node": {
+        "$component_ref": "id_check_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_check_wrap_to_id_check",
+      "from_node": {
+        "$component_ref": "id_check_wrap"
+      },
+      "to_node": {
+        "$component_ref": "id_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_check_to_id_branch",
+      "from_node": {
+        "$component_ref": "id_check"
+      },
+      "to_node": {
+        "$component_ref": "id_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_branch_default_to_refuse_id",
+      "from_node": {
+        "$component_ref": "id_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "refuse_id"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "refuse_id_to_id_refused",
+      "from_node": {
+        "$component_ref": "refuse_id"
+      },
+      "to_node": {
+        "$component_ref": "id_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_refused_to_end",
+      "from_node": {
+        "$component_ref": "id_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_branch_ok_to_read_page",
+      "from_node": {
+        "$component_ref": "id_branch"
+      },
+      "from_branch": "ok",
       "to_node": {
         "$component_ref": "read_page"
       }
@@ -341,6 +418,78 @@
     }
   ],
   "data_flow_connections": [
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_id_check_wrap_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "id_check_wrap"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "id_check_wrap_to_id_check_text",
+      "source_node": {
+        "$component_ref": "id_check_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "id_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "id_check_to_id_branch_verdict",
+      "source_node": {
+        "$component_ref": "id_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "id_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_refuse_id_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "refuse_id"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_id_refused_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "id_refused"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_id_refused_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "id_refused"
+      },
+      "destination_input": "instanceId"
+    },
     {
       "component_type": "DataFlowEdge",
       "name": "start_to_read_page_instanceId",
@@ -1785,7 +1934,7 @@
         "refusal": "def check: def blank: test(\"\\\\A\\\\s*\\\\z\"); def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if $key == \"content\" then (if blank then \"\" else . end) else gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + ($run|ascii_downcase|gsub(\"[^a-z0-9]\";\"\")|.[:8]))} end end end); check | .refusal",
         "argsJson": "def check: def blank: test(\"\\\\A\\\\s*\\\\z\"); def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if $key == \"content\" then (if blank then \"\" else . end) else gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + ($run|ascii_downcase|gsub(\"[^a-z0-9]\";\"\")|.[:8]))} end end end); check | .argsJson",
         "instanceId": "def check: def blank: test(\"\\\\A\\\\s*\\\\z\"); def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if $key == \"content\" then (if blank then \"\" else . end) else gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + ($run|ascii_downcase|gsub(\"[^a-z0-9]\";\"\")|.[:8]))} end end end); check | .instanceId",
-        "pages": "def check: def blank: test(\"\\\\A\\\\s*\\\\z\"); def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if $key == \"content\" then (if blank then \"\" else . end) else gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + ($run|ascii_downcase|gsub(\"[^a-z0-9]\";\"\")|.[:8]))} end end end); \ndef entity:\n  ({amp:\"&\",lt:\"<\",gt:\">\",quot:\"\\\"\",apos:\"'\",nbsp:\" \"} [.] //\n    (ascii_downcase | (if startswith(\"#x\") then [16,.[2:]] else [10,.[1:]] end) as [$base,$digits]\n    | reduce ($digits | explode[]) as $d (0; . * $base + (if $d >= 97 then $d-87 else $d-48 end))\n    | if . > 1114111 or (. >= 55296 and . <= 57343) then \"�\" else [.] | implode end));\ndef tag: \"<!--(?m:.*?)-->|</?[a-zA-Z!](?:[^<>\\\"']|\\\"[^\\\"]*\\\"|'[^']*')*>\";\ndef words:\n  gsub(\"(?<markup>\" + tag + \")\"; if .markup | test(\"^</?(address|article|aside|blockquote|br|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hgroup|hr|legend|li|main|menu|nav|ol|optgroup|option|p|pre|search|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)(?=[[:space:]/>])\";\"i\") then \" \" else \"\" end)\n  | gsub(\"&(?<name>amp|lt|gt|quot|apos|nbsp|#[0-9]+|#[xX][0-9a-fA-F]+);\"; .name | entity)\n  | gsub(\"[[:space:] ]+\"; \" \") | ltrimstr(\" \") | rtrimstr(\" \");\ndef block($raw;$name):\n  {raw:$raw,kind:(if $name == \"li\" then \"list-item\" elif $name == \"p\" then \"paragraph\" else \"heading\" end),\n   level:(if $name|startswith(\"h\") then $name[1:]|tonumber else null end)};\ndef blocks:\n  def flush:\n    if .name or (.pending|words) != \"\" then\n      .list += [block(.pending; .name // \"p\")] | .pending = \"\" | .name = null\n    else . end;\n  reduce scan(tag + \"|[^<]+|<\") as $token ({list:[],pending:\"\"};\n    ([$token | capture(\"^<(?<close>/?)(?<name>h[1-6]|p|li)(?=[[:space:]/>])\";\"i\")][0]) as $t\n    # A closing block comment stays with the block it closes.\n    | if ($token | test(\"^<!--\\\\s*/wp:\")) and .name == null and .list != [] and (.pending|words) == \"\" then\n        .list[-1].raw += .pending + $token | .pending = \"\"\n      elif $t.close == \"\" then flush | .name = ($t.name|ascii_downcase) | .pending += $token\n      elif $t and ($t.name|ascii_downcase) == .name then .pending += $token | flush\n      else .pending += $token end)\n  | flush\n  | if .pending == \"\" then .list elif .list == [] then [block(.pending;\"p\")]\n    else .list[-1].raw += .pending | .list end\n  | map(.raw |= gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\"));\ndef anchors($a;$b):\n  ($a|length) as $m | ($b|length) as $n\n  | if $m > 200 or $n > 200 or $m*$n == 0 then []\n    else\n      (reduce range($m) as $i ([[range($n+1)|0]];\n        .[-1] as $prev | . + [reduce range($n) as $j ([0];\n          . + [if $a[$i].raw == $b[$j].raw then $prev[$j]+1\n               else ([$prev[$j+1],.[-1]]|max) end])])) as $dp\n      | {i:$m,j:$n,pairs:[]}\n      | until(.i == 0 or .j == 0;\n          if $a[.i-1].raw == $b[.j-1].raw then .i -= 1 | .j -= 1 | .pairs += [[.i,.j]]\n          elif $dp[.i-1][.j] >= $dp[.i][.j-1] then .i -= 1 else .j -= 1 end)\n      | .pairs | reverse end;\ndef merge($old;$new):\n  ($old|length) as $m | ($new|length) as $n\n  | (0 | until(. >= $m or . >= $n or $old[.] != $new[.]; .+1)) as $start\n  | (0 | until(. >= $m-$start or . >= $n-$start or $old[$m - . - 1] != $new[$n - . - 1]; .+1)) as $tail\n  | $old[$start:$m-$tail] as $a | $new[$start:$n-$tail] as $b\n  | foreach (anchors($a;$b) + [[($a|length),($b|length)]])[] as [$i,$j]\n      ({x:0,y:0,pos:$start};\n       .count = ([$i-.x,$j-.y]|max)\n       | .pairs = [range(.count) as $k | {position:(.pos+$k),\n           old:(if .x+$k < $i then $a[.x+$k] else null end),\n           new:(if .y+$k < $j then $b[.y+$k] else null end)}]\n       | .pos += .count+1 | .x = $i+1 | .y = $j+1;\n       .pairs[]);\n# A row never holds the same words on both sides: the view draws nothing of a page with such a row. Where the\n# words are equal the row shows the markup, and where the markup differs only in white space it shows the spaces.\n# White space as the view counts it, U+FEFF included. Each kind has its own sign, so two sides that differ stay different.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\ndef same($a;$b): ([$a|splits(ws + \"+\")|select(. != \"\")]) == ([$b|splits(ws + \"+\")|select(. != \"\")]);\ndef hex4: . as $n | [4096,256,16,1] | map((($n / .) | floor) % 16 | \"0123456789ABCDEF\"[.:. + 1]) | join(\"\");\ndef mark: if . == \" \" then \"␣\" elif . == \"\\n\" then \"↵\" elif . == \"\\t\" then \"→\" elif . == \"\\u00a0\" then \"⍽\"\n  else \"[U+\" + (explode[0] | hex4) + \"]\" end;\ndef marks: gsub(\"(?<c>\" + ws + \")\"; .c | mark);\ndef shown($o;$n): ($o|words) as $a | ($n|words) as $b\n  | if same($a;$b) | not then {published:$a,proposed:$b}\n    elif same($o;$n) | not then {published:($o|gsub(ws + \"+\"; \" \")),proposed:($n|gsub(ws + \"+\"; \" \"))}\n    else {published:($o|marks),proposed:($n|marks)} end;\ndef excerpts:\n  [.changes[] | . as $change | .field as $region\n   | [(if .field == \"content\" then merge((.before|blocks);(.after|blocks))\n       else (if .field == \"title\" then \"h1\" else \"p\" end) as $name\n       | {position:0,old:block(.before;$name),new:block(.after;$name)} end)\n      | select(.old.raw != .new.raw)\n      | (.new // .old) as $shape\n      | {region:$region,position,kind:$shape.kind,level:$shape.level,o:(.old.raw // \"\"),n:(.new.raw // \"\")}]\n   # A change outside every block is shown as the whole field.\n   | if . == [] then [{region:$region,position:0,kind:\"paragraph\",level:null,o:$change.before,n:$change.after}] else . end\n   | .[]]\n  | if length <= 200 then . else\n      (199 - ([.[]|select(.region != \"content\")]|length)) as $keep\n      | [.[]|select(.region == \"content\")] as $body\n      | $body[$keep:] as $rest\n      | [.[]|select(.region == \"title\")] + $body[:$keep] + [$rest[0] + {kind:\"paragraph\",level:null,\n        o:([$rest[].o|select(.!=\"\")]|join(\" \")),\n        n:([$rest[].n|select(.!=\"\")]|join(\" \"))}] + [.[]|select(.region == \"excerpt\")] end\n  | map({region,position,kind,level} + shown(.o;.n));\ndef pages($post):\n  if .verdict != \"write\" then [] else\n    ($post.title | if test(\"\\\\A\\\\s*\\\\z\") then $post.postId else . end) as $title\n    | ($post.address | if type == \"string\" and . != \"\" then . else null end) as $address\n    | ([($address // \"\") | capture(\"\\\\Ahttps://(?<host>(?:[a-z0-9._-]+|\\\\[[0-9a-f:]+\\\\])(?::[0-9]+)?)(?:[/?#]|\\\\z)\";\"i\")\n        | \"https://\" + (.host | ascii_downcase | sub(\":443$\";\"\")) + \"/wp-admin/post.php?post=\" + $post.postId + \"&action=edit\"][0]) as $cms\n    | [{title:(first(.changes[] | select(.field == \"title\") | .after) // $title),content:({cinatraCmsPage:1,system:\"wordpress\",page:{title:$title,address:$address,cmsAddress:$cms},excerpts:excerpts,cinatraCall:{instanceId,argsJson}}|tojson)}] end;\n. as $post | check | pages($post)",
+        "pages": "def check: def blank: test(\"\\\\A\\\\s*\\\\z\"); def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if $key == \"content\" then (if blank then \"\" else . end) else gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + ($run|ascii_downcase|gsub(\"[^a-z0-9]\";\"\")|.[:8]))} end end end); \ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\ndef hidden: \"[\\u0001-\\u0008\\u000e-\\u001f\\u007f-\\u009f\\u00ad\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069]\";\ndef hex4: . as $n | [4096,256,16,1] | map((($n / .) | floor) % 16 | \"0123456789ABCDEF\"[.:. + 1]) | join(\"\");\ndef code: \"[U+\" + (explode[0] | hex4) + \"]\";\ndef mark: if . == \" \" then \"␣\" elif . == \"\\n\" then \"↵\" elif . == \"\\t\" then \"→\" elif . == \"\\u00a0\" then \"⍽\" else code end;\ndef marks: gsub(\"(?<c>\" + ws + \")\"; .c | mark);\ndef signs: gsub(\"(?<c>[␣↵→⍽])\"; .c | code);\ndef same($a;$b): ([$a|splits(ws + \"+\")|select(. != \"\")]) == ([$b|splits(ws + \"+\")|select(. != \"\")]);\ndef gaps: [scan(ws + \"+\") | select(. != \" \")] + [test(\"\\\\A\" + ws), test(ws + \"\\\\z\")];\ndef laid: sub(\"\\\\A (?!\" + ws + \")\"; \"␣ \") | sub(\"(?<!\" + ws + \") \\\\z\"; \" ␣\")\n  | gsub(\"(?<run>\" + ws + \"+)\"; if .run == \" \" then \" \" else \" \" + (.run | marks) + \" \" end);\ndef shown($o;$n):\n  (if same($o;$n) then {published:($o|signs|marks),proposed:($n|signs|marks)}\n   elif $o != \"\" and $n != \"\" and ($o|gaps) != ($n|gaps) then {published:($o|signs|laid),proposed:($n|signs|laid)}\n   else {published:$o,proposed:$n} end)\n  | map_values(gsub(\"(?<c>\" + hidden + \")\"; .c | code));\ndef lines: [scan(\"[^\\n]*\\n|[^\\n]+\")];\ndef span:\n  (.before|lines) as $a | (.after|lines) as $b\n  | (0 | until(. >= ($a|length) or . >= ($b|length) or $a[.] != $b[.]; . + 1)) as $p\n  | (0 | until(. >= ($a|length) - $p or . >= ($b|length) - $p or $a[($a|length) - 1 - .] != $b[($b|length) - 1 - .]; . + 1)) as $s\n  | {position:$p,o:($a[$p:($a|length) - $s]|join(\"\")),n:($b[$p:($b|length) - $s]|join(\"\"))}\n  # The end of the last line is left off where the two sides still differ without it.\n  | (.o|rtrimstr(\"\\n\")) as $o | (.n|rtrimstr(\"\\n\")) as $n\n  | if same($o;$n) then . else .o = $o | .n = $n end;\n# One row per changed field: the page text as written, from the first line that differs to the last.\ndef excerpts:\n  [.changes[] | .field as $region | span as $span\n   | {region:$region,position:$span.position,kind:(if $region == \"title\" then \"heading\" else \"paragraph\" end),\n      level:(if $region == \"title\" then 1 else null end)} + shown($span.o;$span.n)];\ndef pages($post):\n  if .verdict != \"write\" then [] else\n    ($post.title | if test(\"\\\\A\\\\s*\\\\z\") then $post.postId else . end) as $title\n    | ($post.address | if type == \"string\" and . != \"\" then . else null end) as $address\n    | ([($address // \"\") | capture(\"\\\\Ahttps://(?<host>(?:[a-z0-9._-]+|\\\\[[0-9a-f:]+\\\\])(?::[0-9]+)?)(?:[/?#]|\\\\z)\";\"i\")\n        | \"https://\" + (.host | ascii_downcase | sub(\":443$\";\"\")) + \"/wp-admin/post.php?post=\" + $post.postId + \"&action=edit\"][0]) as $cms\n    | [{title:(first(.changes[] | select(.field == \"title\") | .after) // $title),content:({cinatraCmsPage:1,system:\"wordpress\",page:{title:$title,address:$address,cmsAddress:$cms},excerpts:excerpts,cinatraCall:{instanceId,argsJson}}|tojson)}] end;\n. as $post | check | pages($post)",
         "changes": "def check: def blank: test(\"\\\\A\\\\s*\\\\z\"); def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if $key == \"content\" then (if blank then \"\" else . end) else gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + ($run|ascii_downcase|gsub(\"[^a-z0-9]\";\"\")|.[:8]))} end end end); check | .changes",
         "proposalId": "def check: def blank: test(\"\\\\A\\\\s*\\\\z\"); def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if $key == \"content\" then (if blank then \"\" else . end) else gsub(\"\\\\A\\\\s+|\\\\s+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + ($run|ascii_downcase|gsub(\"[^a-z0-9]\";\"\")|.[:8]))} end end end); check | .proposalId"
       },
@@ -2263,6 +2412,161 @@
           "default": {}
         }
       ]
+    },
+    "id_check_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "id_check_wrap",
+      "name": "Prepare the post id",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Puts the requested post id into one JSON object, as text."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# {{ postId }} #}{\"postId\": {{ postId | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "id_check": {
+      "component_type": "PluginExtractNode",
+      "id": "id_check",
+      "name": "Check the post id",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Accepts a post id only if a number holds it exactly."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def check: .postId | if type != \"string\" or (test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) then \"refused\" else sub(\"^0+\";\"\") | if length < 16 or (length == 16 and . <= \"9007199254740991\") then \"ok\" else \"refused\" end end; check"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "id_branch": {
+      "component_type": "BranchingNode",
+      "id": "id_branch",
+      "name": "Decide whether to read the post",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Reads the post only for an accepted id."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "refuse_id": {
+      "component_type": "ApiNode",
+      "id": "refuse_id",
+      "name": "Refuse the post id",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "The post id is not a whole number this agent can work with, so nothing was read."
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "cinatra_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/wordpress-agent",
+          "description": "Asks the application to fail the run when the post id cannot be used."
+        }
+      }
+    },
+    "id_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "id_refused",
+      "name": "Report the post id refusal",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Returns the post id error if the refusal did not stop the run."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string"
+        },
+        {
+          "title": "instanceId",
+          "type": "string"
+        }
+      ],
+      "message": "{# {{ postId }} {{ instanceId }} #}{\"postId\":{{ postId | tojson }},\"instanceId\":{{ instanceId | tojson }},\"changes\":[],\"error\":{\"code\":\"post_id_unsupported\",\"message\":\"The post id is not a whole number this agent can work with, so nothing was read.\"}}"
     }
   }
 }
