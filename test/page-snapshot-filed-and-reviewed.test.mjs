@@ -548,7 +548,8 @@ test("a character nobody can see is shown as its code, and a text that looks lik
   assert.deepEqual(contentRow("a b", "a␣b").slice(1), ["a b", "a[U+2423]b"]);
   assert.deepEqual(contentRow("x", "x\u{e0041}").slice(1), ["x", "x[U+E0041]"]);
   for (const [sign, code] of [["\u2800", "2800"], ["\u2065", "2065"], ["\ufff0", "FFF0"], ["\u{e0080}", "E0080"],
-    ["\u{1d159}", "1D159"], ["\uffff", "FFFF"], ["\u3164", "3164"], ["\u0085", "0085"]]) {
+    ["\u{1d159}", "1D159"],
+    ["\u{13441}", "13441"], ["\u{13442}", "13442"], ["\u{16fe4}", "16FE4"], ["\u2d7f", "2D7F"], ["\u{1107f}", "1107F"], ["\u{11f42}", "11F42"], ["\uffff", "FFFF"], ["\u3164", "3164"], ["\u0085", "0085"]]) {
     assert.deepEqual(contentRow("pay", `pay${sign}`).slice(1), ["pay", `pay[U+${code}]`], code);
   }
 });
