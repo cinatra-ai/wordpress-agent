@@ -1,20 +1,18 @@
 # WordPress Agent
 
-Edit a post on a connected WordPress site from a plain-language instruction — "tighten the intro", "swap the headline" — and get back a precise before-and-after diff of every field that changed. Preserves revision history when editing a published post. Pages are read-only in this release.
+Edit the title, content or excerpt of a WordPress post from a plain-language request. Pages are read-only.
 
-**Purpose.** Bridges Cinatra's content-edit interface to the connected site's own MCP ability catalog through Cinatra's governed site-tool channel: reads the post, applies only the requested changes, returns a structured diff.
+**Usage.** Install `@cinatra-ai/wordpress-agent` from the Cinatra marketplace. Use the content editor or send a request to `/api/agents/wordpress-content-editor/stream`. Supply the connected `instanceId`, the numeric `postId` and your `instructions` as strings. The optional strings `postType` and `postStatus` default to `post` and an empty string.
 
-**Install.** Add `@cinatra-ai/wordpress-agent` from the Cinatra marketplace. The agent resolves the connected site from the instance record — no extra server configuration is needed.
+The agent reads the post and proposes edits. A fixed step builds the review and the save arguments from the same changed fields. A review remark starts a new run that checks the revised proposal again. The publish card shows the reviewed change. Select **Allow** to save. A published post changes immediately. A draft stays a draft.
 
-**Configuration.** Supply `instanceId` (your registered WordPress instance), `postId`, `postType` (`post`, the default; `page` is read-only), `postStatus` (`publish` or `draft`), and a plain-language `instructions` string.
+The agent cannot empty a field. It refuses incomplete reads, hidden text and invalid proposals. A null proposal value leaves the field alone.
 
-**Usage.** Trigger via the Cinatra content editor or the A2A API at `/api/agents/wordpress-content-editor/stream`. For a published post the agent demotes it to draft before applying changes; for a draft it writes directly.
+**Result.** The response includes `postId`, `instanceId` and `changes`. On a confirmed save, it includes a `proposalId`. Each change lists the `field`, its value `before` and the value sent as `after`. The agent does not read the post again. WordPress can still filter markup when it saves.
 
-**Development.** Start the local stack with `docker compose --profile wordpress up -d`. Runs on port 3021; override with `WP_CONTENT_EDITOR_A2A_URL` in `.env.local`.
+If `changes` is empty, check `error.code`. A failure can report `unsupported_post_type`, `page_editing_unsupported`, `proposal_refused` or `call_failed`. Without an error, nothing changed.
 
-**API contract.** Inputs: `instanceId`, `postId`, `postType`, `postStatus`, `instructions` (all strings). Success: `postId`, `instanceId`, `proposalId` (required), optional `changeSetId`, and `changes: [{field, before, after}]`; a demote also adds a status entry. Failure: empty `changes` plus `error.code` — `unsupported_post_type` / `page_editing_unsupported` / `call_failed` (no `proposalId`) or `reread_failed` (write saved, reread failed; `proposalId` included).
-
-**Troubleshooting.** A `500` usually means `instanceId` doesn't match a registered connection — check workspace settings. Empty `changes` alone isn't proof of a no-op — check `error` first (absent = no matching field; present = failed, or for `reread_failed`, saved but unconfirmed).
+**Development.** Start the local stack with `docker compose --profile wordpress up -d`. The agent uses port 3021. Set `WP_CONTENT_EDITOR_A2A_URL` in `.env.local` to override the URL.
 
 ## Works with
 - WordPress
@@ -22,6 +20,5 @@ Edit a post on a connected WordPress site from a plain-language instruction — 
 ## Capabilities
 - Edit a WordPress post from a natural-language instruction
 - Return a precise before-and-after diff of every field that changed
-- Preserve WordPress revision history when editing a published post
-- Touch only the fields you asked to change — leave the rest untouched
-- Read a page for reference (`postType: "page"`) — page editing not yet supported
+- Touch only the fields you asked to change and leave the rest untouched
+- Read a page for reference (`postType: "page"`); page editing is not yet supported
