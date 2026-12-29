@@ -481,6 +481,17 @@ test("250 changed blocks fold into 200 excerpts", () => {
     labels("old").slice(199).join(" "), labels("new").slice(199).join(" ")]);
 });
 
+test("folding keeps a changed excerpt and title as their own rows", () => {
+  const markup = prefix => Array.from({ length: 250 }, (_, i) => `<h3>${prefix}${i}</h3>`).join("");
+  const form = snapshot(markup("old"), markup("new"),
+    { excerpt: "Open", proposedFields: { title: "Times", content: markup("new"), excerpt: "Closed" } });
+  assert.equal(form.excerpts.length, 200);
+  assert.deepEqual(form.excerpts.map(e => e.region).filter((r, i, all) => r !== all[i - 1]), ["title", "content", "excerpt"]);
+  const last = form.excerpts.at(-1);
+  assert.deepEqual([last.published, last.proposed], ["Open", "Closed"]);
+  assert.match(form.excerpts.at(-2).proposed, /new249$/);
+});
+
 test("every markup difference is visible and all proposed words survive", () => {
   const pieces = ["<p>A</p>", "<li>B</li>", "<h6>C</h6>", "[hours]", "<img>", "<!-- x -->", "<div>D</div>"];
   const words = s => s.replace(/<!--.*?-->|<[^>]+>/g, " ").trim().replace(/\s+/g, " ");

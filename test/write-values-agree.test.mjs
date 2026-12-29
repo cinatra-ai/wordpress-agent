@@ -25,9 +25,8 @@ function inputs(node, sources) {
   const values = {};
   for (const edge of flow.data_flow_connections) {
     if (edge.destination_node.$component_ref !== node) continue;
-    // The filed post's ids come from the filing step, which this file does not run.
-    if (node === "edit" && edge.destination_input === "changedPost") continue;
-    const value = sources[edge.source_node.$component_ref][edge.source_output];
+    // The filing step is not run here: its ids are there only when a test puts them in.
+    const value = sources[edge.source_node.$component_ref]?.[edge.source_output];
     if (value !== undefined) values[edge.destination_input] = value;
   }
   return values;
@@ -146,15 +145,18 @@ const cases = [
   ["address empty", { address: "" }, ...write],
   ["address wrong type", { address: 1 }, ...write],
   ["address present", { address: url }, ...write],
-  ["title spacing", { title: "Open today", proposedFields: { title: "Open  today" } }, ...same],
-  ["read title spacing", { title: " Open  today ", proposedFields: { title: "Open today" } }, ...same],
+  ["title inner spacing", { title: "Open today", proposedFields: { title: "Open  today" } }, "write", "",
+    { post_id: 42, title: "Open  today" }],
+  ["read title outer spacing", { title: " Open today ", proposedFields: { title: "Open today" } }, ...same],
+  ["read title inner spacing", { title: "Open  today", proposedFields: { title: "Open today" } }, "write", "",
+    { post_id: 42, title: "Open today" }],
   ["read excerpt spacing", { excerpt: " Open ", proposedFields: { excerpt: "Open" } }, ...same],
   ["read blank content", { content: " \n ", proposedFields: { content: "" } }, ...same],
   ["empty title with changed content", { proposedFields: { ...unchanged, title: "", content: "Tuesday" } }, ...blank],
   ["empty before size", { proposedFields: { ...unchanged, title: "", content: long } }, ...blank],
   ["malformed before empty", { proposedFields: { title: "", slug: null } }, ...malformed],
   ["all changed", { proposedFields: { excerpt: " Closed  today ", content: "Tuesday", title: " New\t  hours " } },
-    "write", "", { post_id: 42, title: "New hours", content: "Tuesday", excerpt: "Closed  today" }],
+    "write", "", { post_id: 42, title: "New\t  hours", content: "Tuesday", excerpt: "Closed  today" }],
   ["missingFields null", { missingFields: null }, ...unread],
   ["missingFields text", { missingFields: "title" }, ...unread],
   ["missingFields empty text", { missingFields: "" }, ...unread],
@@ -280,6 +282,14 @@ test("the byte count includes every input edge into edit", () => {
   assert.equal(next(inputs("write_branch", sources).verdict), "file_page");
   assert.deepEqual(payload, inputs("edit", sources));
   assert.deepEqual(payload, { ...counted, argsJson: JSON.stringify({ post_id: 42, content: limit }) });
+  // The whole release record at the border, with the filed post's ids as the filing step answers them.
+  const filed = { artifactId: "3f2b1c9a-7d4e-4b8a-9c11-5a6f0e2d8b73",
+    representationRevisionId: "9a1e4d52-0c6b-4f3a-8e27-1b5d9c7a2f60", deduped: false };
+  sources.file_page = { artifacts: [filed] };
+  const released = inputs("edit", sources);
+  assert.deepEqual(released, { ...payload, changedPost: [filed] });
+  assert.ok(Buffer.byteLength(JSON.stringify(payload)) === 65536 - 512);
+  assert.ok(Buffer.byteLength(JSON.stringify(released)) <= 65536);
 });
 
 test("non-JSON text gives no output and defaults to refusal with a sentence", () => {
@@ -306,7 +316,7 @@ test("the filed words come from the save arguments even if the model describes a
   sources.write_check = outputs("write_check", JSON.parse(result.stdout));
   assert.equal(sources.write_check.proposalId, "wp-42-ab12cd34");
   const args = JSON.parse(inputs("edit", sources).argsJson);
-  assert.deepEqual(args, { post_id: 42, title: "New hours", content: proposedFields.content, excerpt: "Come  in" });
+  assert.deepEqual(args, { post_id: 42, title: "New   hours", content: proposedFields.content, excerpt: "Come  in" });
   const { pages } = inputs("file_page", sources);
   assert.equal(pages.length, 1);
   const form = JSON.parse(pages[0].content);
