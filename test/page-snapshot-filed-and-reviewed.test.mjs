@@ -547,6 +547,20 @@ test("a change without a change of words shows the markup, or the spaces", () =>
   assert.deepEqual([title.excerpts[0].published, title.excerpts[0].proposed], ["Open␣today", "Open␣␣today"]);
 });
 
+test("one kind of white space replaced by another stays a row the view draws", () => {
+  const title = (from, to) => snapshot("", null, { title: from, proposedFields: { title: to } }).excerpts
+    .map(e => [e.published, e.proposed]);
+  assert.deepEqual(title("10\u00a0km", "10 km"), [["10⍽km", "10␣km"]]);
+  assert.deepEqual(title("10 km", "10\u00a0km"), [["10␣km", "10⍽km"]]);
+  assert.deepEqual(title("10\ufeffkm", "10 km"), [["10[U+FEFF]km", "10␣km"]]);
+  assert.deepEqual(body("10\u00a0km far", "10 km far").map(row => row.slice(3)), [["10⍽km␣far", "10␣km␣far"]]);
+  assert.deepEqual(body("<p>10\u00a0km</p><p>x</p>", "<p>10 km</p><p>y</p>").map(row => row.slice(3)),
+    [["<p>10⍽km</p>", "<p>10␣km</p>"], ["x", "y"]]);
+  for (const space of "\t\n\u000b\f\r\u00a0\u1680\u2000\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff") {
+    assert.equal(body(`<p>a${space}b</p>`, "<p>a b</p>").length, 1, space.codePointAt(0).toString(16));
+  }
+});
+
 test("every markup difference is visible and all proposed words survive", () => {
   const pieces = ["<p>A</p>", "<li>B</li>", "<h6>C</h6>", "[hours]", "<img>", "<!-- x -->", "<div>D</div>"];
   // A block element or a line break parts words; an inline element does not.
