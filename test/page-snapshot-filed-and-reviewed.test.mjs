@@ -67,10 +67,8 @@ const assertBridgeNode = (id) => {
   return node;
 };
 
-// A COPY, as plain JavaScript, of `framableAddress` and `parseCmsPage` from
-// src/cms-page-model.ts of @cinatra-ai/cms-snapshot-artifact at commit
-// 1fc58a05c93c4d1c431110b00f18dbdf9a9d4216 - the display's own reading of the
-// form this flow files.
+// A COPY, as plain JavaScript, of the reading of the filed form in src/cms-page-model.ts of
+// @cinatra-ai/website-artifacts at commit 952ac68026849b20ea9ff57da87b9bb7090becfc - the view core pins for this form.
 const CMS_PAGE_FORM_MARKER = "cinatraCmsPage";
 const CMS_PAGE_FORM_VERSION = 1;
 const CMS_PAGE_MAX_EXCERPTS = 200;
@@ -81,16 +79,23 @@ function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function framableAddress(value) {
-  if (typeof value !== "string" || value.length === 0) return null;
+const WEB_TEXT = /^https?:\/\//i;
+const UNSAFE_CHARACTER = /[\x00-\x20\x7f-\x9f\\]/;
+
+function webAddress(value) {
+  if (typeof value !== "string" || !WEB_TEXT.test(value) || UNSAFE_CHARACTER.test(value)) return null;
   let url;
   try {
     url = new URL(value);
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" || url.username !== "" || url.password !== "") return null;
+  if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username !== "" || url.password !== "") return null;
   return value;
+}
+
+function sameWords(a, b) {
+  return a.trim().split(/\s+/).join(" ") === b.trim().split(/\s+/).join(" ");
 }
 
 function parseExcerpt(value) {
@@ -100,6 +105,7 @@ function parseExcerpt(value) {
   if (typeof position !== "number" || !Number.isInteger(position) || position < 0) return null;
   if (typeof kind !== "string" || !KINDS.includes(kind)) return null;
   if (typeof published !== "string" || typeof proposed !== "string") return null;
+  if (sameWords(published, proposed)) return null;
   let headingLevel = null;
   if (kind === "heading") {
     if (level === undefined) headingLevel = 2;
@@ -134,6 +140,10 @@ function parseCmsPage(text) {
   for (const entry of excerpts) {
     const excerpt = parseExcerpt(entry);
     if (excerpt === null) return { ok: false, reason: "malformed" };
+    const previous = parsed[parsed.length - 1];
+    if (previous !== undefined && previous.region === excerpt.region && excerpt.position <= previous.position) {
+      return { ok: false, reason: "malformed" };
+    }
     parsed.push(excerpt);
   }
 
@@ -143,8 +153,8 @@ function parseCmsPage(text) {
       system,
       page: {
         title: page.title,
-        address: framableAddress(page.address),
-        cmsAddress: framableAddress(page.cmsAddress),
+        address: webAddress(page.address),
+        cmsAddress: webAddress(page.cmsAddress),
       },
       readAt: typeof value.readAt === "string" ? value.readAt : null,
       excerpts: parsed,
@@ -448,7 +458,7 @@ test("middle paragraph, heading level, table, plain text and entities", () => {
     assert.deepEqual(body(middle(wrap("Two")), middle(wrap("Second"))),
       [[1, "paragraph", null, "Two", "Second"]]);
   }
-  assert.deepEqual(body("<h2>Hours</h2>", "<h4>Hours</h4>"), [[0, "heading", 4, "Hours", "Hours"]]);
+  assert.deepEqual(body("<h2>Hours</h2>", "<h4>Hours</h4>"), [[0, "heading", 4, "<h2>Hours</h2>", "<h4>Hours</h4>"]]);
   assert.deepEqual(body("Old", "<!-- a --> &amp; &lt; &gt; &quot; &#39; &apos;&nbsp;&#65; &#x1F600;"),
     [[0, "paragraph", null, "Old", "& < > \" ' ' A 😀"]]);
 });
@@ -461,15 +471,15 @@ test("list changes keep the positions of matching items in the merged list", () 
   assert.deepEqual(body(list("ABCDE"), list("ACDBE")), [item(1, "B", ""), item(4, "", "B")]);
 });
 
-test("markup alone still yields a pair, including leading and trailing markup", () => {
-  for (const [before, after, position, words] of [
-    ["<p>A</p>", "<p><b>A</b></p>", 0, "A"],
-    ["<p>Open!</p>", "<p><strong>Open</strong>!</p>", 0, "Open!"],
-    ['<a href="/a">A</a>', '<a href="/b">A</a>', 0, "A"],
-    ["<img src='a'>", "<img src='b'>", 0, ""],
-    ["<p>A</p><p>B</p>", "<p>A</p><!-- new --><p>B</p>", 1, "B"],
-    ["<p>A</p>", "<p>A</p><iframe></iframe>", 0, "A"],
-  ]) assert.deepEqual(body(before, after), [[position, "paragraph", null, words, words]]);
+test("markup alone yields a row that shows the markup, including leading and trailing markup", () => {
+  for (const [before, after, position, published, proposed] of [
+    ["<p>A</p>", "<p><b>A</b></p>", 0, "<p>A</p>", "<p><b>A</b></p>"],
+    ["<p>Open!</p>", "<p><strong>Open</strong>!</p>", 0, "<p>Open!</p>", "<p><strong>Open</strong>!</p>"],
+    ['<a href="/a">A</a>', '<a href="/b">A</a>', 0, '<a href="/a">A</a>', '<a href="/b">A</a>'],
+    ["<img src='a'>", "<img src='b'>", 0, "<img src='a'>", "<img src='b'>"],
+    ["<p>A</p><p>B</p>", "<p>A</p><!-- new --><p>B</p>", 1, "<p>B</p>", "<!-- new --><p>B</p>"],
+    ["<p>A</p>", "<p>A</p><iframe></iframe>", 0, "<p>A</p>", "<p>A</p><iframe></iframe>"],
+  ]) assert.deepEqual(body(before, after), [[position, "paragraph", null, published, proposed]]);
 });
 
 test("250 changed blocks fold into 200 excerpts", () => {
@@ -503,6 +513,38 @@ test("an inline element adds no space; a block border and a line break do", () =
     ["<div>Now</div><div>here</div>", "Now here"],
     ["<table><tr><td>Now</td><td>here</td></tr></table>", "Now here"],
   ]) assert.deepEqual(body("<p>Old</p>", after).map(row => row[4]), [words], after);
+});
+
+const paragraph = text => `<!-- wp:paragraph -->\n<p>${text}</p>\n<!-- /wp:paragraph -->`;
+const document = (...blocks) => blocks.join("\n\n");
+const heading = level => `<!-- wp:heading {"level":${level}} -->\n<h${level}>Times</h${level}>\n<!-- /wp:heading -->`;
+const link = to => paragraph(`<a href="${to}">Prices</a>`);
+
+test("an ordinary block edit files only rows whose words differ", () => {
+  const [a, b, c] = ["A", "B", "C"].map(paragraph);
+  const words = (before, after) => snapshot(before, after).excerpts.map(e => [e.published, e.proposed]);
+  assert.deepEqual(words(document(a, b), document(a, b, c)), [["", "C"]]);
+  assert.deepEqual(words(document(a, b, c), document(a, b)), [["C", ""]]);
+  assert.deepEqual(words(document(a, b), document(c, a, b)), [["", "C"]]);
+  assert.deepEqual(words(a, document(a, "<h2>Hours</h2>")), [["", "Hours"]]);
+  assert.deepEqual(words(document(paragraph("Open Monday"), link("/a")), document(paragraph("Open Tuesday"), link("/b"))),
+    [["Open Monday", "Open Tuesday"],
+      [link("/a").replace(/\n/g, " "), link("/b").replace(/\n/g, " ")]]);
+});
+
+test("a change without a change of words shows the markup, or the spaces", () => {
+  for (const [before, after, shows] of [
+    [heading(2), heading(3), /<h3>Times<\/h3>/],
+    [link("/a"), link("/b"), /href="\/b"/],
+    [paragraph('A <img src="/one.png">'), paragraph('A <img src="/two.png">'), /two\.png/],
+    ['<!-- wp:search {"label":"Find"} /-->', '<!-- wp:search {"label":"Seek"} /-->', /"label":"Seek"/],
+    ["<p>A</p>", "<p>A</p>\n", /␣|↵|<p>/],
+  ]) {
+    const rows = snapshot(before, after).excerpts;
+    assert.ok(rows.some(row => shows.test(row.proposed)), after);
+  }
+  const title = snapshot("", null, { title: "Open today", proposedFields: { title: "Open  today" } });
+  assert.deepEqual([title.excerpts[0].published, title.excerpts[0].proposed], ["Open␣today", "Open␣␣today"]);
 });
 
 test("every markup difference is visible and all proposed words survive", () => {
