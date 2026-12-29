@@ -8,7 +8,7 @@ The agent reads the post and proposes edits. A fixed step builds the review and 
 
 The agent cannot empty a field. It refuses incomplete reads, hidden text and invalid proposals. A null proposal value leaves the field alone. It reads nothing for a post id that is not a whole number up to 9007199254740991.
 
-**Limits.** Unchanged lines between two edits of one field stand in the same row. Characters that look alike are shown as they look. The post is read once: a change made on the site while the review waits is overwritten in the changed fields. The read step answers through a model. The site can still filter markup when it saves.
+**Limits.** Unchanged lines between two edits of one field stand in the same row. The card does not show which field a row belongs to or where in the text the change is. Characters that look alike are shown as they look, and text that mixes right-to-left letters and digits is drawn in the order the browser gives it. The post is read once: a change made on the site while the review waits is overwritten in the changed fields. The read step answers through a model. The site can still filter markup when it saves.
 
 **Result.** The response includes `postId`, `instanceId` and `changes`. On a confirmed save, it includes a `proposalId`. Each change lists the `field`, its value `before` and the value sent as `after`. The agent does not read the post again.
 

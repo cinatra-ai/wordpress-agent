@@ -482,8 +482,8 @@ test("the row is the differing lines, and the rest of both texts is equal", () =
   const line = (text) => `<p>${text}</p>`;
   const page = (...texts) => texts.map(line).join("\n");
   assert.deepEqual(contentRow(page("A", "Old", "C"), page("A", "New", "C")), [1, line("Old"), line("New")]);
-  assert.deepEqual(contentRow(page("A", "C"), page("A", "B", "C")), [1, "", line("B")]);
-  assert.deepEqual(contentRow(page("A", "B", "C"), page("A", "C")), [1, line("B"), ""]);
+  assert.deepEqual(contentRow(page("A", "C"), page("A", "B", "C")), [1, "", line("B") + " ↵"]);
+  assert.deepEqual(contentRow(page("A", "B", "C"), page("A", "C")), [1, line("B") + " ↵", ""]);
   assert.deepEqual(contentRow(page("A", "Old", "B", "Old", "C"), page("A", "New", "B", "New", "C")),
     [1, page("Old", "B", "Old").replaceAll("\n", " ↵ "), page("New", "B", "New").replaceAll("\n", " ↵ ")]);
   for (const [before, after] of [
@@ -527,6 +527,9 @@ test("a line break and any white space other than one space are shown as signs",
   assert.deepEqual(contentRow("Old\n", "New\n"), [0, "Old", "New"]);
   assert.deepEqual(contentRow("Old\r\n", "New\r\n"), [0, "Old", "New"]);
   assert.deepEqual(contentRow("a\n\nb", "a\nb"), [1, "↵", ""]);
+  assert.deepEqual(contentRow("a\n", "a\nB"), [1, "", "B"]);
+  assert.deepEqual(contentRow("a\n", "a\nB\n"), [1, "", "B ↵"]);
+  assert.deepEqual(contentRow("a\n", "a\nB\r\n"), [1, "", "B [U+000D]↵"]);
   for (const space of "\t\u000b\f\r\u00a0\u1680\u2000\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff") {
     contentRow(`<p>a${space}b</p>`, "<p>a b</p>");
   }
@@ -539,21 +542,25 @@ test("a character nobody can see is shown as its code, and a text that looks lik
   assert.deepEqual(contentRow("pay[U+200B]", "pay\u200b").slice(1), ["pay[U+005B]U+200B]", "pay[U+200B]"]);
   assert.deepEqual(contentRow("a b", "a␣b").slice(1), ["a b", "a[U+2423]b"]);
   assert.deepEqual(contentRow("x", "x\u{e0041}").slice(1), ["x", "x[U+E0041]"]);
+  for (const [sign, code] of [["\u2800", "2800"], ["\u2065", "2065"], ["\ufff0", "FFF0"], ["\u{e0080}", "E0080"],
+    ["\u{1d159}", "1D159"], ["\uffff", "FFFF"], ["\u3164", "3164"], ["\u0085", "0085"]]) {
+    assert.deepEqual(contentRow("pay", `pay${sign}`).slice(1), ["pay", `pay[U+${code}]`], code);
+  }
 });
 
-test("two different saved values never give the same row", () => {
+test("two different texts of one row never look the same", () => {
   // As the view draws it: white space collapsed.
   const drawn = (text) => text.trim().split(/\s+/).join(" ");
   const values = [
     "Old", "Old\n", "New", "New\n", "New\r\n", "New\r", "New\n\n", "New \n", "New ", "New  ", " New", "\nNew",
     "a\nb c", "a b\nc", "a b c", "a\u00a0b c", "a⍽b c", "a ↵ b c", "a␣b c",
-    "pay", "pay\u200b", "pay[U+200B]", "pay[U+005B]U+200B]", "pay\u{e0041}", "pay[U+E0041]", "pay\ufe0f", "pay\u034f",
+    "pay", "pay\u200b", "pay[U+200B]", "pay[U+005B]U+200B]", "pay\u{e0041}", "pay[U+E0041]", "pay\ufe0f", "pay\u034f", "pay\u2800", "pay\u2065",
   ];
   for (const before of values) {
     const seen = new Map();
     for (const after of values.filter((value) => value !== before)) {
       const row = JSON.stringify(snapshot(before, after).excerpts
-        .map((e) => [e.position, drawn(e.published), drawn(e.proposed)]));
+        .map((e) => [drawn(e.published), drawn(e.proposed)]));
       assert.ok(!seen.has(row), JSON.stringify([before, seen.get(row), after, row]));
       seen.set(row, after);
     }
