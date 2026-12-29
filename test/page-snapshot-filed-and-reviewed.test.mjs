@@ -472,7 +472,9 @@ const contentRow = (before, after) => {
 test("a changed image beside changed text stands in the row as markup", () => {
   for (const gap of ["", "\n"]) {
     const page = (image, text) => `<figure><img src="${image}"></figure>${gap}<p>${text}</p>`;
-    assert.deepEqual(contentRow(page("/a", "Old"), page("/b", "New")), [0, page("/a", "Old"), page("/b", "New")]);
+    const shown = (text) => text.replaceAll("\n", " ↵ ");
+    assert.deepEqual(contentRow(page("/a", "Old"), page("/b", "New")),
+      [0, shown(page("/a", "Old")), shown(page("/b", "New"))]);
   }
 });
 
@@ -483,7 +485,7 @@ test("the row is the differing lines, and the rest of both texts is equal", () =
   assert.deepEqual(contentRow(page("A", "C"), page("A", "B", "C")), [1, "", line("B")]);
   assert.deepEqual(contentRow(page("A", "B", "C"), page("A", "C")), [1, line("B"), ""]);
   assert.deepEqual(contentRow(page("A", "Old", "B", "Old", "C"), page("A", "New", "B", "New", "C")),
-    [1, page("Old", "B", "Old"), page("New", "B", "New")]);
+    [1, page("Old", "B", "Old").replaceAll("\n", " ↵ "), page("New", "B", "New").replaceAll("\n", " ↵ ")]);
   for (const [before, after] of [
     ['<a href="/a">A</a>', '<a href="/b">A</a>'],
     ["<p>Open!</p>", "<p><strong>Open</strong>!</p>"],
@@ -514,24 +516,48 @@ test("a very long line stands in the row whole", () => {
   assert.deepEqual(contentRow(long("old"), long("new")), [0, long("old"), long("new")]);
 });
 
-test("a change of white space only is shown as signs", () => {
+test("a line break and any white space other than one space are shown as signs", () => {
   const title = (from, to) => snapshot("", null, { title: from, proposedFields: { title: to } }).excerpts
     .map((e) => [e.published, e.proposed]);
-  assert.deepEqual(title("Open today", "Open  today"), [["Open␣today", "Open␣␣today"]]);
-  assert.deepEqual(title("10\u00a0km", "10 km"), [["10⍽km", "10␣km"]]);
-  assert.deepEqual(title("10\ufeffkm", "10 km"), [["10[U+FEFF]km", "10␣km"]]);
-  assert.deepEqual(contentRow("<p>A</p>", "<p>A</p>\n"), [0, "<p>A</p>", "<p>A</p>↵"]);
+  assert.deepEqual(title("Open today", "Open  today"), [["Open today", "Open ␣␣ today"]]);
+  assert.deepEqual(title("10\u00a0km", "10 km"), [["10 ⍽ km", "10 km"]]);
+  assert.deepEqual(title("10\ufeffkm", "10 km"), [["10 [U+FEFF] km", "10 km"]]);
+  assert.deepEqual(contentRow("<p>A</p>", "<p>A</p>\n"), [0, "<p>A</p>", "<p>A</p> ↵"]);
+  assert.deepEqual(contentRow("Old\n", "New"), [0, "Old ↵", "New"]);
+  assert.deepEqual(contentRow("Old\n", "New\n"), [0, "Old", "New"]);
+  assert.deepEqual(contentRow("Old\r\n", "New\r\n"), [0, "Old", "New"]);
   assert.deepEqual(contentRow("a\n\nb", "a\nb"), [1, "↵", ""]);
   for (const space of "\t\u000b\f\r\u00a0\u1680\u2000\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff") {
     contentRow(`<p>a${space}b</p>`, "<p>a b</p>");
   }
 });
 
-test("white space beside another change is shown as signs, and so is a character nobody can see", () => {
+test("a character nobody can see is shown as its code, and a text that looks like a mark is marked itself", () => {
   assert.deepEqual(contentRow("<pre>a  b</pre> old", "<pre>a b</pre> new").slice(1),
     ["<pre>a ␣␣ b</pre> old", "<pre>a b</pre> new"]);
   assert.deepEqual(contentRow("pay old", "pay\u200b new\u202e").slice(1), ["pay old", "pay[U+200B] new[U+202E]"]);
-  assert.deepEqual(contentRow("a b", "a␣b").slice(1), ["a b", "a␣b"]);
+  assert.deepEqual(contentRow("pay[U+200B]", "pay\u200b").slice(1), ["pay[U+005B]U+200B]", "pay[U+200B]"]);
+  assert.deepEqual(contentRow("a b", "a␣b").slice(1), ["a b", "a[U+2423]b"]);
+  assert.deepEqual(contentRow("x", "x\u{e0041}").slice(1), ["x", "x[U+E0041]"]);
+});
+
+test("two different saved values never give the same row", () => {
+  // As the view draws it: white space collapsed.
+  const drawn = (text) => text.trim().split(/\s+/).join(" ");
+  const values = [
+    "Old", "Old\n", "New", "New\n", "New\r\n", "New\r", "New\n\n", "New \n", "New ", "New  ", " New", "\nNew",
+    "a\nb c", "a b\nc", "a b c", "a\u00a0b c", "a⍽b c", "a ↵ b c", "a␣b c",
+    "pay", "pay\u200b", "pay[U+200B]", "pay[U+005B]U+200B]", "pay\u{e0041}", "pay[U+E0041]", "pay\ufe0f", "pay\u034f",
+  ];
+  for (const before of values) {
+    const seen = new Map();
+    for (const after of values.filter((value) => value !== before)) {
+      const row = JSON.stringify(snapshot(before, after).excerpts
+        .map((e) => [e.position, drawn(e.published), drawn(e.proposed)]));
+      assert.ok(!seen.has(row), JSON.stringify([before, seen.get(row), after, row]));
+      seen.set(row, after);
+    }
+  }
 });
 
 test("every change stays a row the view draws", () => {
