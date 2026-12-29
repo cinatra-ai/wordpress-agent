@@ -564,8 +564,9 @@ test("one kind of white space replaced by another stays a row the view draws", (
 test("every markup difference is visible and all proposed words survive", () => {
   const pieces = ["<p>A</p>", "<li>B</li>", "<h6>C</h6>", "[hours]", "<img>", "<!-- x -->", "<div>D</div>"];
   // A block element or a line break parts words; an inline element does not.
-  const words = s => s.replace(/<!--.*?-->/g, "").replace(/<\/?(?:p|li|h6|div)>/g, " ").replace(/<[^>]+>/g, "")
-    .trim().replace(/\s+/g, " ");
+  const words = s => s.split(/(<[^>]*>)/)
+    .map((part, i) => i % 2 === 0 ? part : /^<\/?(?:p|li|h6|div)>$/.test(part) ? " " : "")
+    .join("").trim().replace(/\s+/g, " ");
   for (const first of pieces) for (const last of pieces) {
     const after = first + last;
     const before = "<p>Old</p><p>Text</p>";
