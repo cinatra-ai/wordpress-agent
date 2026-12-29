@@ -214,7 +214,8 @@ for (const field of fields) {
     [`${field} backtick`, propose("A`B"), ...changed("A`B")],
     [`${field} outer spaces`, propose(padded), ...(field === "content" ? changed(padded) : same)],
   );
-  for (const value of ["", " ", "\t\n "]) {
+  // Nothing that draws is as empty as no sign at all.
+  for (const value of ["", " ", "\t\n ", "\ufeff", "\u200b\n", "\u2800", "\u3164", "\u0085"]) {
     const name = `${field} proposed ${JSON.stringify(value)}`;
     cases.push([name, propose(value), ...blank]);
     for (const status of ["draft", "publish"])

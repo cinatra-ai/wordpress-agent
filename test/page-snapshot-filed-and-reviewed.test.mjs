@@ -531,8 +531,13 @@ test("a line break and any white space other than one space are shown as signs",
   assert.deepEqual(contentRow("a\n", "a\nB\n"), [1, "", "B ↵"]);
   assert.deepEqual(contentRow("a\n", "a\nB\r\n"), [1, "", "B [U+000D]↵"]);
   for (const space of "\t\u000b\f\r\u00a0\u1680\u2000\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff") {
-    contentRow(`<p>a${space}b</p>`, "<p>a b</p>");
+    const code = `[U+${space.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}]`;
+    const mark = { "\t": "→", "\u00a0": "⍽" }[space] ?? code;
+    assert.deepEqual(contentRow(`<p>a${space}b</p>`, "<p>a b</p>"), [0, `<p>a ${mark} b</p>`, "<p>a b</p>"], code);
   }
+  // One space that is all of the difference is one sign.
+  assert.deepEqual(contentRow("A\n", "A\n "), [1, "", "␣"]);
+  assert.deepEqual(contentRow("A\n ", "A\n"), [1, "␣", ""]);
 });
 
 test("a character nobody can see is shown as its code, and a text that looks like a mark is marked itself", () => {
