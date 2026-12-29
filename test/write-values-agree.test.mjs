@@ -25,6 +25,8 @@ function inputs(node, sources) {
   const values = {};
   for (const edge of flow.data_flow_connections) {
     if (edge.destination_node.$component_ref !== node) continue;
+    // The filed post's ids come from the filing step, which this file does not run.
+    if (node === "edit" && edge.destination_input === "changedPost") continue;
     const value = sources[edge.source_node.$component_ref][edge.source_output];
     if (value !== undefined) values[edge.destination_input] = value;
   }
@@ -82,7 +84,8 @@ const post = { postId: "42", instanceId: "wp", postType: "post", status: "draft"
   proposedFields: { ...unchanged, title: "Times" } };
 const id = "x".repeat(64);
 const counted = { instanceId: post.instanceId, agent_run_id: id, argsJson: JSON.stringify({ post_id: 42, content: "" }) };
-const room = 65536 - Buffer.byteLength(JSON.stringify(counted));
+// 512 bytes of the 64 KB release record are kept for the ids of the filed post on the card.
+const room = 65536 - 512 - Buffer.byteLength(JSON.stringify(counted));
 const limit = "é".repeat(Math.floor(room / 2)) + "x".repeat(room % 2);
 const below = limit.slice(1) + "x";
 const long = "x".repeat(70000);

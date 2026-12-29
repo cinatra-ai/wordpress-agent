@@ -103,20 +103,24 @@ test("the early messages use the read IDs and the page refusal matches the start
 });
 
 test("only checked values reach the publishing tool", () => {
-  assert.deepEqual(edit.inputs.map(x => x.title).sort(), ["agent_run_id", "argsJson", "instanceId"]);
+  assert.deepEqual(edit.inputs.map(x => x.title).sort(), ["agent_run_id", "argsJson", "changedPost", "instanceId"]);
   assert.deepEqual(flow.data_flow_connections.filter(e => e.destination_node.$component_ref === "edit")
-    .map(e => e.destination_input).sort(), ["agent_run_id", "argsJson", "instanceId"]);
+    .map(e => e.destination_input).sort(), ["agent_run_id", "argsJson", "changedPost", "instanceId"]);
   assert.equal(edit.url, "{{CINATRA_BASE_URL}}/api/agents/passthrough");
   assert.equal(edit.http_method, "POST");
   assert.deepEqual(edit.data, {
     tool: "wordpress_site_tool_write",
     input: { instanceId: "{{ instanceId }}", toolName: "ewpa/update-post", argsJson: "{{ argsJson }}" },
-    agent_run_id: "{{ agent_run_id }}",
+    agent_run_id: "{# pyagentspec-input-hint (do not remove): {{ changedPost }} #}{% if changedPost is defined %}{% endif %}{{ agent_run_id }}",
   });
   assert.deepEqual(metadata, {
     riskClass: "write", requiresApproval: false, publishes: true, packageName: pkg.name,
+    publishRows: [{ kind: "artifacts", label: "Changed post", input: "changedPost" }],
   });
-  assert.doesNotMatch(JSON.stringify(flow), /publishRows/);
+  // The publish card draws the filed and reviewed post under its own label (one items row, nothing else).
+  assert.deepEqual(Object.values(parts).filter(n => n.metadata?.cinatra?.publishRows).map(n => n.id), ["edit"]);
+  assertSource("edit", "changedPost", "file_page", "artifacts");
+  assert.equal(edit.inputs.find(x => x.title === "changedPost").type, "array");
   assert.deepEqual(Object.values(parts).filter(n => n.data?.system || n.data?.cinatra_llm || n.llm_config)
     .map(n => n.id).sort(), ["compose_change", "read_page"]);
 });
