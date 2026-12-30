@@ -46,7 +46,7 @@ All inputs are strings. The post ID must represent a positive integer. The post 
 {
   "postId": "42",
   "instanceId": "wp-prod",
-  "proposalId": "wp-42-k3f9qz",
+  "proposalId": "wp-42-3f2b1c9a-7d4e-4b8a-9c11-5a6f0e2d8b73",
   "changes": [
     { "field": "title", "before": "Old headline", "after": "New headline" },
     { "field": "content", "before": "Old paragraph...", "after": "Fixed paragraph..." }
@@ -54,7 +54,7 @@ All inputs are strings. The post ID must represent a positive integer. The post 
 }
 ```
 
-Read the response from `task.history`. Only a boolean `success: true` confirms a save. On confirmation, `proposalId` identifies the change. The flow leaves `changeSetId` empty and omits it from the message.
+Read the response from `task.history`. Only a boolean `success: true` confirms a save. On confirmation, `proposalId` identifies the change. It holds the post id and the whole run id, which the platform writes into the start message. The flow leaves `changeSetId` empty and omits it from the message.
 
 `changes` compares the read values with the values sent. The agent does not read the post again. The site can still filter markup when it saves.
 

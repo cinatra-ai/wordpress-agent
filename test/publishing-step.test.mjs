@@ -60,7 +60,7 @@ test("the check compares proposed fields with the read and has no status of its 
     const renamed = { readPostId: "postId", readInstanceId: "instanceId", readError: "error", requestedType: "postType" };
     assertSource(wrap.id, key, key === "proposedFields" ? "compose_change" : start ? "start" : "read_page",
       renamed[key] ?? key);
-    assert.deepEqual(wrap.inputs.find(({ title }) => title === key).default, ["title", "content", "excerpt", "proposedFields"].includes(key) ? undefined : key === "missingFields" ? ["status"] : key === "readError" ? {} : "", `default for ${key}`);
+    assert.deepEqual(wrap.inputs.find(({ title }) => title === key).default, ["cinatra_run_id", "title", "content", "excerpt", "proposedFields"].includes(key) ? undefined : key === "missingFields" ? ["status"] : key === "readError" ? {} : "", `default for ${key}`);
     assert.ok(wrap.template.includes(`"${key}": {{ ${key} | tojson | replace('\`', '\\\\u0060') }}`), key);
   }
   assertSource(check.id, "text", wrap.id, "output");

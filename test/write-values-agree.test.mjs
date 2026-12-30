@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -223,6 +224,18 @@ for (const field of fields) {
   }
 }
 
+// A private-use sign is drawn by the site's own icon font: it is content.
+for (const field of fields) {
+  for (const value of ["\uf015", "\u{f0000}"]) {
+    const answer = { post_id: 42, [field]: value };
+    const proposedFields = { ...unchanged, [field]: value };
+    cases.push([`${field} proposed ${JSON.stringify(value)}`, { proposedFields }, "write", "", answer]);
+    cases.push([`${field} proposed ${JSON.stringify(value)} on empty`, { [field]: "", proposedFields }, "write", "", answer]);
+    cases.push([`${field} ${JSON.stringify(value)} emptied`,
+      { [field]: value, proposedFields: { ...unchanged, [field]: "" } }, ...blank]);
+  }
+}
+
 function impossibleRead(input) {
   return read_page.outputs.some(({ title, type }) => type === "string" && typeof input[title] !== "string")
     || !Array.isArray(input.missingFields) || input.missingFields.some(field => input[field] !== "")
@@ -258,7 +271,7 @@ for (const [name, overrides, verdict, refusal, answer] of cases) {
     assert.deepEqual(JSON.parse(values.argsJson), answer);
     assert.deepEqual(checked.changes, fields.filter(k => Object.hasOwn(answer, k))
       .map(field => ({ field, before: input[field], after: answer[field] })));
-    assert.equal(checked.proposalId, `wp-${input.postId}-xxxxxxxx`);
+    assert.equal(checked.proposalId, `wp-${input.postId}-${id}`);
     assert.equal(checked.pages.length, 1);
     const page = JSON.parse(checked.pages[0].content);
     assert.equal(page.page.address, input.address === url ? url : null);
@@ -302,7 +315,7 @@ test("the byte count includes every input edge into edit", () => {
   assert.ok(Buffer.byteLength(JSON.stringify(released)) <= 65536);
 });
 
-test("non-JSON text gives no output and defaults to refusal with a sentence", () => {
+test("non-JSON text gives no output and the declared defaults lead to the refusal", () => {
   const result = run("not JSON");
   assert.notEqual(result.status, 0);
   assert.equal(result.stdout, "");
@@ -310,6 +323,122 @@ test("non-JSON text gives no output and defaults to refusal with a sentence", ()
   assert.deepEqual(defaults, { verdict: "", refusal: invalid, argsJson: "", instanceId: "", pages: [], changes: [], proposalId: "" });
   assert.equal(next(defaults.verdict), "refuse_proposal");
   assert.equal(next("unknown"), "refuse_proposal");
+});
+
+// The check step and its branch in the real runtime, on one text. The two steps, their branch mapping and the
+// edges between them are taken from cinatra/oas.json as they stand. Every branch target becomes an end step of
+// the same name, so the answer says which step the flow would have run next. The program stands here as text:
+// an agent ships no program file.
+const extractStep = String.raw`
+import json
+import sys
+from pathlib import Path
+
+from wayflowcore.agentspec import AgentSpecLoader
+from wayflowcore.executors.executionstatus import FinishedStatus
+
+doc = json.loads(Path(sys.argv[1]).read_text())
+parts = doc["$referenced_components"]
+
+
+def ref(name):
+    return {"$component_ref": name}
+
+
+def source(node, title):
+    return next(
+        edge for edge in doc["data_flow_connections"]
+        if edge["destination_node"]["$component_ref"] == node and edge["destination_input"] == title
+    )
+
+
+targets = {
+    edge["from_branch"]: edge["to_node"]["$component_ref"]
+    for edge in doc["control_flow_connections"]
+    if edge["from_node"]["$component_ref"] == "write_branch"
+}
+refusal = next(i for i in parts["refuse_proposal"]["inputs"] if i["title"] == "refusal")
+text = next(i for i in parts["write_check"]["inputs"] if i["title"] == "text")
+assert source("refuse_proposal", "refusal")["source_node"] == ref("write_check")
+
+components = {
+    "start": {**parts["start"], "inputs": [text]},
+    "write_check": parts["write_check"],
+    "write_branch": parts["write_branch"],
+}
+for name in set(targets.values()):
+    components[name] = {
+        "component_type": "EndNode", "id": name, "name": name, "branch_name": name,
+        "inputs": [refusal], "outputs": [refusal],
+    }
+
+
+def control(source_node, target, branch=None):
+    edge = {
+        "component_type": "ControlFlowEdge", "id": f"{source_node}-{branch or target}",
+        "name": f"{source_node}-{branch or target}",
+        "from_node": ref(source_node), "to_node": ref(target),
+    }
+    return {**edge, "from_branch": branch} if branch else edge
+
+
+def data(source_node, output, target, input_title):
+    name = f"{source_node}-{output}-{target}"
+    return {
+        "component_type": "DataFlowEdge", "id": name, "name": name,
+        "source_node": ref(source_node), "source_output": output,
+        "destination_node": ref(target), "destination_input": input_title,
+    }
+
+
+branch_input = parts["write_branch"]["inputs"][0]["title"]
+flow = {
+    "component_type": "Flow", "id": "check", "name": "check", "agentspec_version": doc["agentspec_version"],
+    "start_node": ref("start"), "nodes": [ref(name) for name in components],
+    "inputs": [text], "outputs": [refusal],
+    "control_flow_connections": [control("start", "write_check"), control("write_check", "write_branch")]
+    + [control("write_branch", target, branch) for branch, target in targets.items()],
+    "data_flow_connections": [
+        data("start", "text", "write_check", "text"),
+        data("write_check", source("write_branch", branch_input)["source_output"], "write_branch", branch_input),
+    ]
+    + [data("write_check", "refusal", name, "refusal") for name in set(targets.values())],
+    "$referenced_components": components,
+}
+
+loaded = AgentSpecLoader().load_json(json.dumps(flow))
+status = loaded.start_conversation(inputs={"text": sys.stdin.read()}).execute()
+assert isinstance(status, FinishedStatus), status
+print(json.dumps({"next": status.complete_step_name, "refusal": status.output_values["refusal"]}))
+`;
+
+const python = process.env.WAYFLOW_PYTHON || "python3";
+const runtime = spawnSync(python, ["-c", "import wayflowcore, pyagentspec"]).status === 0;
+
+test("in the real runtime a failed extraction reaches the refusal",
+  { skip: !runtime && "wayflowcore is not installed here" }, () => {
+    const oas = fileURLToPath(new URL("../cinatra/oas.json", import.meta.url));
+    const step = input => {
+      const result = spawnSync(python, ["-B", "-c", extractStep, oas], { input, encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      return JSON.parse(result.stdout.trim().split("\n").at(-1));
+    };
+    assert.deepEqual(step("not JSON"), { next: "refuse_proposal", refusal: invalid });
+    // The same steps with a text that reads: another way is taken.
+    assert.deepEqual(step('{"postType":"page"}'), { next: "refuse_page", refusal: "" });
+  });
+
+test("the run id has no default and stands whole in the proposal id", () => {
+  const declared = [flow, ...Object.values(parts)].flatMap(node => node.inputs ?? [])
+    .filter(o => o.title === "cinatra_run_id");
+  assert.ok(declared.length > 1);
+  for (const input of declared) assert.ok(!Object.hasOwn(input, "default"));
+  const proposalId = cinatra_run_id => {
+    const { text } = prepare({ ...post, missingFields: [], cinatra_run_id });
+    return JSON.parse(run(text).stdout).proposalId;
+  };
+  const runs = ["3f2b1c9a-7d4e-4b8a-9c11-5a6f0e2d8b73", "3f2b1c9a-0c6b-4f3a-8e27-1b5d9c7a2f60", "a-b", "ab", "AB"];
+  assert.deepEqual(runs.map(proposalId), runs.map(id => `wp-42-${id}`));
 });
 
 test("the filed words come from the save arguments even if the model describes a different change", () => {
@@ -324,7 +453,7 @@ test("the filed words come from the save arguments even if the model describes a
   const result = run(text);
   assert.equal(result.status, 0, result.stderr);
   sources.write_check = outputs("write_check", JSON.parse(result.stdout));
-  assert.equal(sources.write_check.proposalId, "wp-42-ab12cd34");
+  assert.equal(sources.write_check.proposalId, "wp-42-A-b.12-CD3456");
   const args = JSON.parse(inputs("edit", sources).argsJson);
   assert.deepEqual(args, { post_id: 42, title: "New   hours", content: proposedFields.content, excerpt: "Come  in" });
   const { pages } = inputs("file_page", sources);
