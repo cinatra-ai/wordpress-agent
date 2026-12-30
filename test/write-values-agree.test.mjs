@@ -124,6 +124,8 @@ const cases = [
   ["another type asked for and read as a post", { requestedType: "product" }, ...unread],
   ["the read reports an error beside its fields", { error: { code: "not_found", message: "No post" } }, ...unread],
   ["the read reports an empty error", { error: { code: "", message: "" } }, ...write],
+  ["the read reports a message without a code", { error: { message: "Permission denied" } }, ...unread],
+  ["the read reports a reason in another member", { error: { code: "", message: "", detail: "denied" } }, ...unread],
   ["missing read id", { readPostId: "" }, ...unread],
   ["instance id missing", { instanceId: undefined }, ...unread],
   ["instance id null", { instanceId: null }, ...unread],
@@ -268,6 +270,70 @@ test("every sign of the set is white space at the start, at the end and alone, i
     assert.equal(got[index].verdict, verdict, label);
     assert.deepEqual(got[index].argsJson && JSON.parse(got[index].argsJson), args, label);
   }
+});
+
+// Every field the check reads, cell by cell: what it decides when the field is missing, null, empty, of a wrong
+// type, or white space only. A field that stands beside contradicting fields is in the cases above. A missing field
+// takes the default its input declares, as in the flow. `error.code` and `error.message` stand for the read's error
+// object with that one member.
+const OK = write.slice(0, 2);
+const all5 = outcome => [outcome, outcome, outcome, outcome, outcome];
+const wrong = [1, false, [], {}];
+const CELLS = [
+  // field, wrong types, then: missing, null, empty, wrong type, white space
+  ["postId", wrong, all5(unread)],
+  ["instanceId", wrong, all5(unread)],
+  ["cinatra_run_id", wrong, all5(unread)],
+  ["requestedType", wrong, [OK, OK, OK, unread, unread]],
+  ["readPostId", wrong, all5(unread)],
+  ["readInstanceId", wrong, all5(unread)],
+  ["postType", wrong, [OK, unread, OK, unread, unread]],
+  ["title", wrong, [unread, unread, OK, unread, OK]],
+  ["content", wrong, [unread, unread, OK, unread, OK]],
+  ["excerpt", wrong, [unread, unread, OK, unread, OK]],
+  ["status", wrong, all5(unread)],
+  ["address", wrong, all5(OK)],
+  ["missingFields", [1, false, {}], all5(unread)],
+  ["readError", [1, false, [], "x"], [OK, OK, unread, unread, unread]],
+  ["error.code", wrong, [OK, OK, OK, unread, unread]],
+  ["error.message", wrong, [OK, OK, OK, unread, unread]],
+  ["proposedFields", [1, false, [], "x"], all5(malformed)],
+  ["proposed.title", wrong, [same, same, blank, malformed, blank]],
+  ["proposed.content", wrong, [same, same, blank, malformed, blank]],
+  ["proposed.excerpt", wrong, [same, same, blank, malformed, blank]],
+];
+
+test("every field the check reads, in every cell of the table", () => {
+  const good = JSON.parse(prepare({ ...post, missingFields: [], proposedFields: { ...unchanged, title: "Times" } }).text);
+  const defaults = Object.fromEntries(write_check_wrap.inputs
+    .filter(o => Object.hasOwn(o, "default")).map(o => [o.title, o.default]));
+  const rows = [];
+  for (const [field, wrongTypes, expected] of CELLS) {
+    const [owner, member] = field.includes(".") ? field.split(".") : [undefined, field];
+    const values = [[undefined], [null], [""], wrongTypes, [" \t\ufeff "]];
+    for (const [cell, options] of values.entries()) {
+      for (const value of options) {
+        const input = structuredClone(good);
+        if (owner === "error") input.readError = value === undefined ? {} : { [member]: value };
+        else if (owner === "proposed") {
+          // Another field changes nothing here, so the cell alone decides.
+          input.proposedFields = { ...unchanged, [member]: value };
+          if (value === undefined) delete input.proposedFields[member];
+        } else if (value !== undefined) input[member] = value;
+        else if (Object.hasOwn(defaults, member)) input[member] = defaults[member];
+        else delete input[member];
+        rows.push([`${field} ${["missing", "null", "empty", "wrong type", "white space"][cell]} ${JSON.stringify(value)}`,
+          JSON.stringify(input), expected[cell]]);
+      }
+    }
+  }
+  const decide = `map(fromjson | {verdict: (\n${programs.verdict}\n), refusal: (\n${programs.refusal}\n)})`;
+  const result = run(JSON.stringify(rows.map(([, text]) => text)), decide);
+  assert.equal(result.status, 0, result.stderr);
+  const got = JSON.parse(result.stdout);
+  assert.equal(got.length, rows.length);
+  assert.deepEqual(got.map((answer, i) => [rows[i][0], answer.verdict, answer.refusal]),
+    rows.map(([name, , [verdict, refusal]]) => [name, verdict, refusal]));
 });
 
 function impossibleRead(input) {
