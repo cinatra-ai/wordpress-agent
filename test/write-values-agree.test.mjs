@@ -284,15 +284,44 @@ for (const [name, overrides, verdict, refusal, answer] of cases) {
   });
 }
 
-test("a text or a proposal that no step hands over has no default, so it is never taken as empty", () => {
+test("a text or a proposal that the compose step or the read step hands over has no default", () => {
   for (const name of [...fields, "proposedFields"]) {
     const input = write_check_wrap.inputs.find(o => o.title === name);
     assert.ok(input);
     assert.ok(!Object.hasOwn(input, "default"), name);
-    assert.throws(() => prepare({ ...post, missingFields: [], [name]: undefined }));
   }
   for (const name of [...names, "missingFields"])
     assert.ok(!Object.hasOwn(read_page.outputs.find(o => o.title === name), "default"), name);
+});
+
+// The keywords the proposal schema uses, and no other: a schema with another keyword fails here first.
+function fits(schema, value) {
+  const { type, properties, required = [], additionalProperties, ...rest } = schema;
+  assert.deepEqual(rest, {});
+  const kind = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+  if (![type].flat().includes(kind)) return false;
+  if (kind !== "object") return true;
+  return required.every(key => Object.hasOwn(value, key))
+    && Object.entries(value).every(([key, member]) => Object.hasOwn(properties, key)
+      ? fits(properties[key], member) : additionalProperties !== false);
+}
+
+test("the declared proposal schema takes what the check takes and refuses what it calls malformed", () => {
+  const schemaOf = (list) => list.find(o => o.title === "proposedFields").json_schema;
+  const schema = schemaOf(parts.compose_change.outputs);
+  assert.deepEqual(schemaOf(write_check_wrap.inputs), schema);
+  const declared = { type: "object", ...schema };
+  assert.ok(fits(declared, { title: "Times" }), "a proposal with a title only");
+  let taken = 0, refused = 0;
+  for (const [name, change, verdict, reason] of cases) {
+    const { proposedFields } = { ...post, ...change };
+    if (verdict === "write" || verdict === "no_change") {
+      assert.ok(fits(declared, proposedFields), name); taken++;
+    } else if (reason === invalid) {
+      assert.ok(!fits(declared, proposedFields), name); refused++;
+    }
+  }
+  assert.ok(taken > 0 && refused > 0);
 });
 
 test("the byte count includes every input edge into edit", () => {
@@ -426,6 +455,113 @@ test("in the real runtime a failed extraction reaches the refusal",
     assert.deepEqual(step("not JSON"), { next: "refuse_proposal", refusal: invalid });
     // The same steps with a text that reads: another way is taken.
     assert.deepEqual(step('{"postType":"page"}'), { next: "refuse_page", refusal: "" });
+  });
+
+// The flow from its start to the branch on the verdict in the real runtime. A local server answers the two model
+// steps; every branch target becomes an end step that carries the refusal.
+const startSteps = String.raw`
+import json
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from wayflowcore.agentspec import AgentSpecLoader
+
+doc = json.loads(Path(sys.argv[1]).read_text())
+given = json.loads(sys.stdin.read())
+parts = doc["$referenced_components"]
+answers = {}
+
+
+class Model(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        answer = json.dumps(answers["compose_change" if body["user"].startswith("Compose") else "read_page"])
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.end_headers()
+        self.wfile.write(answer.encode())
+
+    def log_message(self, *args):
+        pass
+
+
+server = HTTPServer(("localhost", 0), Model)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
+def ref(name):
+    return {"$component_ref": name}
+
+
+def of(edge, end):
+    return edge[end]["$component_ref"]
+
+
+kept = [
+    "start", "id_check_wrap", "id_check", "id_branch", "read_page",
+    "compose_change", "write_check_wrap", "write_check", "write_branch",
+]
+control = [e for e in doc["control_flow_connections"] if of(e, "from_node") in kept]
+ends = {of(e, "to_node") for e in control} - set(kept)
+refusal = {"title": "refusal", "type": "string", "default": ""}
+components = {name: parts[name] for name in kept}
+for name in ends:
+    components[name] = {
+        "component_type": "EndNode", "id": name, "name": name, "branch_name": name,
+        "inputs": [refusal], "outputs": [refusal],
+    }
+data = [
+    e for e in doc["data_flow_connections"]
+    if of(e, "source_node") in kept and of(e, "destination_node") in kept
+] + [
+    {
+        "component_type": "DataFlowEdge", "id": f"refusal-{name}", "name": f"refusal-{name}",
+        "source_node": ref("write_check"), "source_output": "refusal",
+        "destination_node": ref(name), "destination_input": "refusal",
+    }
+    for name in ends
+]
+flow = {
+    "component_type": "Flow", "id": "start-check", "name": "start-check",
+    "agentspec_version": doc["agentspec_version"],
+    "start_node": ref("start"), "nodes": [ref(name) for name in components],
+    "inputs": parts["start"]["inputs"], "outputs": [refusal],
+    "control_flow_connections": control, "data_flow_connections": data,
+    "$referenced_components": components,
+}
+text = json.dumps(flow).replace("{{CINATRA_BASE_URL}}", f"http://localhost:{server.server_port}")
+loaded = AgentSpecLoader().load_json(text)
+results = []
+for case in given["cases"]:
+    answers.update(case)
+    status = loaded.start_conversation(inputs=given["start"]).execute()
+    results.append({"next": status.complete_step_name, "refusal": status.output_values["refusal"]})
+server.shutdown()
+print(json.dumps(results))
+`;
+
+test("in the real runtime, from the start of the flow, an output that a model step leaves out is refused",
+  { skip: !runtime && "wayflowcore is not installed here" }, () => {
+    const oas = fileURLToPath(new URL("../cinatra/oas.json", import.meta.url));
+    const start = { instanceId: "wp", postId: "42", instructions: "Update", cinatra_run_id: id, postType: "", postStatus: "" };
+    const read = Object.fromEntries(read_page.outputs.map(({ title }) => [title, { ...post, missingFields: [], error: {} }[title]]));
+    const compose = { proposedFields: { title: "Times" } };
+    const without = (answer, name) => Object.fromEntries(Object.entries(answer).filter(([key]) => key !== name));
+    const left = [...names, "missingFields"];
+    const cases = [
+      { read_page: read, compose_change: compose },
+      ...left.map(name => ({ read_page: without(read, name), compose_change: compose })),
+      { read_page: read, compose_change: {} },
+    ];
+    const result = spawnSync(python, ["-B", "-W", "ignore", "-c", startSteps, oas],
+      { input: JSON.stringify({ start, cases }), encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    const [complete, ...short] = JSON.parse(result.stdout.trim().split("\n").at(-1));
+    assert.deepEqual(complete, { next: "file_page", refusal: "" });
+    const refused = reason => ({ next: "refuse_proposal", refusal: reason });
+    assert.deepEqual(short, [...left.map(() => refused(unread[1])), refused(invalid)]);
   });
 
 test("the run id has no default and stands whole in the proposal id", () => {

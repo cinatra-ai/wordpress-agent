@@ -281,7 +281,7 @@ test("S3: the compose step answers the proposed fields only", () => {
   assert.deepEqual(members(proposed), Object.fromEntries(
     fields.map((field) => [field, { type: ["string", "null"] }]),
   ), "three nullable strings");
-  assert.deepEqual(proposed.json_schema.required, fields, "all proposal keys are required");
+  assert.ok(!Object.hasOwn(proposed.json_schema, "required"), "an unchanged field may be left out");
   assert.equal(proposed.json_schema.additionalProperties, false, "no extra proposal keys");
 
   assertEdgeFrom("compose_change", "instructions", "start");

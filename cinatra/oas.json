@@ -1547,11 +1547,6 @@
                 ]
               }
             },
-            "required": [
-              "title",
-              "content",
-              "excerpt"
-            ],
             "additionalProperties": false
           }
         }
@@ -1783,11 +1778,6 @@
                 ]
               }
             },
-            "required": [
-              "title",
-              "content",
-              "excerpt"
-            ],
             "additionalProperties": false
           }
         },
