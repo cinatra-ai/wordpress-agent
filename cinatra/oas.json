@@ -3,7 +3,7 @@
   "component_type": "Flow",
   "id": "wordpress-content-editor-flow",
   "name": "WordPress Agent",
-  "description": "Creates and publishes content to a connected WordPress site.",
+  "description": "Reviews and saves changes to a WordPress post.",
   "metadata": {
     "cinatra": {
       "type": "node",
@@ -40,8 +40,7 @@
     },
     {
       "title": "cinatra_run_id",
-      "type": "string",
-      "default": ""
+      "type": "string"
     }
   ],
   "outputs": [
@@ -83,22 +82,64 @@
       "$component_ref": "start"
     },
     {
+      "$component_ref": "id_check_wrap"
+    },
+    {
+      "$component_ref": "id_check"
+    },
+    {
+      "$component_ref": "id_branch"
+    },
+    {
       "$component_ref": "read_page"
     },
     {
       "$component_ref": "compose_change"
     },
     {
-      "$component_ref": "file_page"
+      "$component_ref": "write_check_wrap"
     },
     {
-      "$component_ref": "gather_page_review"
+      "$component_ref": "write_check"
+    },
+    {
+      "$component_ref": "write_branch"
+    },
+    {
+      "$component_ref": "refuse_id"
+    },
+    {
+      "$component_ref": "id_refused"
+    },
+    {
+      "$component_ref": "emit_no_change"
+    },
+    {
+      "$component_ref": "refuse_page"
+    },
+    {
+      "$component_ref": "page_refused"
+    },
+    {
+      "$component_ref": "refuse_proposal"
+    },
+    {
+      "$component_ref": "proposal_refused"
+    },
+    {
+      "$component_ref": "file_page"
     },
     {
       "$component_ref": "page_review_gate"
     },
     {
       "$component_ref": "edit"
+    },
+    {
+      "$component_ref": "write_result_wrap"
+    },
+    {
+      "$component_ref": "write_result"
     },
     {
       "$component_ref": "emit_output"
@@ -110,10 +151,72 @@
   "control_flow_connections": [
     {
       "component_type": "ControlFlowEdge",
-      "name": "start_to_read_page",
+      "name": "start_to_id_check_wrap",
       "from_node": {
         "$component_ref": "start"
       },
+      "to_node": {
+        "$component_ref": "id_check_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_check_wrap_to_id_check",
+      "from_node": {
+        "$component_ref": "id_check_wrap"
+      },
+      "to_node": {
+        "$component_ref": "id_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_check_to_id_branch",
+      "from_node": {
+        "$component_ref": "id_check"
+      },
+      "to_node": {
+        "$component_ref": "id_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_branch_default_to_refuse_id",
+      "from_node": {
+        "$component_ref": "id_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "refuse_id"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "refuse_id_to_id_refused",
+      "from_node": {
+        "$component_ref": "refuse_id"
+      },
+      "to_node": {
+        "$component_ref": "id_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_refused_to_end",
+      "from_node": {
+        "$component_ref": "id_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "id_branch_ok_to_read_page",
+      "from_node": {
+        "$component_ref": "id_branch"
+      },
+      "from_branch": "ok",
       "to_node": {
         "$component_ref": "read_page"
       }
@@ -130,29 +233,133 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "compose_change_to_file_page",
+      "name": "compose_change_to_write_check_wrap",
       "from_node": {
         "$component_ref": "compose_change"
       },
       "to_node": {
-        "$component_ref": "file_page"
+        "$component_ref": "write_check_wrap"
       }
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "file_page_to_gather_page_review",
+      "name": "write_check_wrap_to_write_check",
       "from_node": {
-        "$component_ref": "file_page"
+        "$component_ref": "write_check_wrap"
       },
       "to_node": {
-        "$component_ref": "gather_page_review"
+        "$component_ref": "write_check"
       }
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "gather_page_review_to_page_review_gate",
+      "name": "write_check_to_write_branch",
       "from_node": {
-        "$component_ref": "gather_page_review"
+        "$component_ref": "write_check"
+      },
+      "to_node": {
+        "$component_ref": "write_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_branch_no_change_to_emit_no_change",
+      "from_node": {
+        "$component_ref": "write_branch"
+      },
+      "from_branch": "no_change",
+      "to_node": {
+        "$component_ref": "emit_no_change"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "emit_no_change_to_end",
+      "from_node": {
+        "$component_ref": "emit_no_change"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_branch_page_to_refuse_page",
+      "from_node": {
+        "$component_ref": "write_branch"
+      },
+      "from_branch": "page",
+      "to_node": {
+        "$component_ref": "refuse_page"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "refuse_page_to_page_refused",
+      "from_node": {
+        "$component_ref": "refuse_page"
+      },
+      "to_node": {
+        "$component_ref": "page_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "page_refused_to_end",
+      "from_node": {
+        "$component_ref": "page_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_branch_default_to_refuse_proposal",
+      "from_node": {
+        "$component_ref": "write_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "refuse_proposal"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "refuse_proposal_to_proposal_refused",
+      "from_node": {
+        "$component_ref": "refuse_proposal"
+      },
+      "to_node": {
+        "$component_ref": "proposal_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "proposal_refused_to_end",
+      "from_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_branch_write_to_file_page",
+      "from_node": {
+        "$component_ref": "write_branch"
+      },
+      "from_branch": "write",
+      "to_node": {
+        "$component_ref": "file_page"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "file_page_to_page_review_gate",
+      "from_node": {
+        "$component_ref": "file_page"
       },
       "to_node": {
         "$component_ref": "page_review_gate"
@@ -170,9 +377,29 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "edit_to_emit_output",
+      "name": "edit_to_write_result_wrap",
       "from_node": {
         "$component_ref": "edit"
+      },
+      "to_node": {
+        "$component_ref": "write_result_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_result_wrap_to_write_result",
+      "from_node": {
+        "$component_ref": "write_result_wrap"
+      },
+      "to_node": {
+        "$component_ref": "write_result"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "write_result_to_emit_output",
+      "from_node": {
+        "$component_ref": "write_result"
       },
       "to_node": {
         "$component_ref": "emit_output"
@@ -190,6 +417,78 @@
     }
   ],
   "data_flow_connections": [
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_id_check_wrap_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "id_check_wrap"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "id_check_wrap_to_id_check_text",
+      "source_node": {
+        "$component_ref": "id_check_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "id_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "id_check_to_id_branch_verdict",
+      "source_node": {
+        "$component_ref": "id_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "id_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_refuse_id_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "refuse_id"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_id_refused_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "id_refused"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_id_refused_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "id_refused"
+      },
+      "destination_input": "instanceId"
+    },
     {
       "component_type": "DataFlowEdge",
       "name": "start_to_read_page_instanceId",
@@ -372,27 +671,15 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_page_to_file_page_pageTitle",
+      "name": "write_check_to_file_page_pages",
       "source_node": {
-        "$component_ref": "read_page"
+        "$component_ref": "write_check"
       },
-      "source_output": "title",
+      "source_output": "pages",
       "destination_node": {
         "$component_ref": "file_page"
       },
-      "destination_input": "pageTitle"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "compose_change_to_file_page_pageForm",
-      "source_node": {
-        "$component_ref": "compose_change"
-      },
-      "source_output": "pageForm",
-      "destination_node": {
-        "$component_ref": "file_page"
-      },
-      "destination_input": "pageForm"
+      "destination_input": "pages"
     },
     {
       "component_type": "DataFlowEdge",
@@ -408,45 +695,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "file_page_to_gather_page_review_pageArtifactId",
+      "name": "file_page_to_page_review_gate_reviewTargets",
       "source_node": {
         "$component_ref": "file_page"
-      },
-      "source_output": "artifactId",
-      "destination_node": {
-        "$component_ref": "gather_page_review"
-      },
-      "destination_input": "pageArtifactId"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "file_page_to_gather_page_review_pageRevisionId",
-      "source_node": {
-        "$component_ref": "file_page"
-      },
-      "source_output": "representationRevisionId",
-      "destination_node": {
-        "$component_ref": "gather_page_review"
-      },
-      "destination_input": "pageRevisionId"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "start_cinatra_run_id_to_gather_page_review_cinatra_run_id",
-      "source_node": {
-        "$component_ref": "start"
-      },
-      "source_output": "cinatra_run_id",
-      "destination_node": {
-        "$component_ref": "gather_page_review"
-      },
-      "destination_input": "cinatra_run_id"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "gather_page_review_to_page_review_gate_reviewTargets",
-      "source_node": {
-        "$component_ref": "gather_page_review"
       },
       "source_output": "reviewTargets",
       "destination_node": {
@@ -468,9 +719,333 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_page_to_edit_instanceId",
+      "name": "start_to_write_check_wrap_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_write_check_wrap_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_address",
       "source_node": {
         "$component_ref": "read_page"
+      },
+      "source_output": "address",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "address"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_readPostId",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "readPostId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_write_check_wrap_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_postType",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "postType",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "postType"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_write_check_wrap_requestedType",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postType",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "requestedType"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_readInstanceId",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "readInstanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_readError",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "error",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "readError"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_status",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "status",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "status"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_title",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "title",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "title"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_content",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "content",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "content"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_excerpt",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "excerpt",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "excerpt"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_page_to_write_check_wrap_missingFields",
+      "source_node": {
+        "$component_ref": "read_page"
+      },
+      "source_output": "missingFields",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "missingFields"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "compose_change_to_write_check_wrap_proposedFields",
+      "source_node": {
+        "$component_ref": "compose_change"
+      },
+      "source_output": "proposedFields",
+      "destination_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "destination_input": "proposedFields"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_check_wrap_to_write_check_text",
+      "source_node": {
+        "$component_ref": "write_check_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "write_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_check_to_write_branch_verdict",
+      "source_node": {
+        "$component_ref": "write_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "write_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_emit_no_change_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "emit_no_change"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_emit_no_change_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "emit_no_change"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_cinatra_run_id_to_refuse_page_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "refuse_page"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_page_refused_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "page_refused"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_page_refused_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "page_refused"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_check_to_refuse_proposal_refusal",
+      "source_node": {
+        "$component_ref": "write_check"
+      },
+      "source_output": "refusal",
+      "destination_node": {
+        "$component_ref": "refuse_proposal"
+      },
+      "destination_input": "refusal"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_check_to_proposal_refused_refusal",
+      "source_node": {
+        "$component_ref": "write_check"
+      },
+      "source_output": "refusal",
+      "destination_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "destination_input": "refusal"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_cinatra_run_id_to_refuse_proposal_cinatra_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "cinatra_run_id",
+      "destination_node": {
+        "$component_ref": "refuse_proposal"
+      },
+      "destination_input": "cinatra_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_proposal_refused_postId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "postId",
+      "destination_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "destination_input": "postId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_proposal_refused_instanceId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "instanceId",
+      "destination_node": {
+        "$component_ref": "proposal_refused"
+      },
+      "destination_input": "instanceId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_check_to_edit_instanceId",
+      "source_node": {
+        "$component_ref": "write_check"
       },
       "source_output": "instanceId",
       "destination_node": {
@@ -480,123 +1055,27 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_page_to_edit_postId",
+      "name": "write_check_to_edit_argsJson",
       "source_node": {
-        "$component_ref": "read_page"
+        "$component_ref": "write_check"
       },
-      "source_output": "postId",
+      "source_output": "argsJson",
       "destination_node": {
         "$component_ref": "edit"
       },
-      "destination_input": "postId"
+      "destination_input": "argsJson"
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "read_page_to_edit_postType",
-      "source_node": {
-        "$component_ref": "read_page"
-      },
-      "source_output": "postType",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "postType"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "read_page_to_edit_status",
-      "source_node": {
-        "$component_ref": "read_page"
-      },
-      "source_output": "status",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "status"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "read_page_to_edit_title",
-      "source_node": {
-        "$component_ref": "read_page"
-      },
-      "source_output": "title",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "title"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "read_page_to_edit_content",
-      "source_node": {
-        "$component_ref": "read_page"
-      },
-      "source_output": "content",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "content"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "read_page_to_edit_excerpt",
-      "source_node": {
-        "$component_ref": "read_page"
-      },
-      "source_output": "excerpt",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "excerpt"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "start_to_edit_instructions",
-      "source_node": {
-        "$component_ref": "start"
-      },
-      "source_output": "instructions",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "instructions"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "compose_change_to_edit_proposedFields",
-      "source_node": {
-        "$component_ref": "compose_change"
-      },
-      "source_output": "proposedFields",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "proposedFields"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "file_page_to_edit_artifactId",
+      "name": "file_page_to_edit_changedPost",
       "source_node": {
         "$component_ref": "file_page"
       },
-      "source_output": "artifactId",
+      "source_output": "artifacts",
       "destination_node": {
         "$component_ref": "edit"
       },
-      "destination_input": "artifactId"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "file_page_to_edit_representationRevisionId",
-      "source_node": {
-        "$component_ref": "file_page"
-      },
-      "source_output": "representationRevisionId",
-      "destination_node": {
-        "$component_ref": "edit"
-      },
-      "destination_input": "representationRevisionId"
+      "destination_input": "changedPost"
     },
     {
       "component_type": "DataFlowEdge",
@@ -612,9 +1091,69 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_end_postId",
+      "name": "edit_to_write_result_wrap_success",
       "source_node": {
         "$component_ref": "edit"
+      },
+      "source_output": "success",
+      "destination_node": {
+        "$component_ref": "write_result_wrap"
+      },
+      "destination_input": "success"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "edit_to_write_result_wrap_message",
+      "source_node": {
+        "$component_ref": "edit"
+      },
+      "source_output": "message",
+      "destination_node": {
+        "$component_ref": "write_result_wrap"
+      },
+      "destination_input": "message"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_check_to_write_result_wrap_changes",
+      "source_node": {
+        "$component_ref": "write_check"
+      },
+      "source_output": "changes",
+      "destination_node": {
+        "$component_ref": "write_result_wrap"
+      },
+      "destination_input": "changes"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_check_to_write_result_wrap_proposalId",
+      "source_node": {
+        "$component_ref": "write_check"
+      },
+      "source_output": "proposalId",
+      "destination_node": {
+        "$component_ref": "write_result_wrap"
+      },
+      "destination_input": "proposalId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "write_result_wrap_to_write_result_text",
+      "source_node": {
+        "$component_ref": "write_result_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "write_result"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_end_postId",
+      "source_node": {
+        "$component_ref": "start"
       },
       "source_output": "postId",
       "destination_node": {
@@ -624,9 +1163,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_end_instanceId",
+      "name": "start_to_end_instanceId",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "start"
       },
       "source_output": "instanceId",
       "destination_node": {
@@ -636,9 +1175,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_end_proposalId",
+      "name": "write_result_to_end_proposalId",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "proposalId",
       "destination_node": {
@@ -648,9 +1187,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_end_changeSetId",
+      "name": "write_result_to_end_changeSetId",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "changeSetId",
       "destination_node": {
@@ -660,9 +1199,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_end_error",
+      "name": "write_result_to_end_error",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "error",
       "destination_node": {
@@ -672,9 +1211,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_end_changes",
+      "name": "write_result_to_end_changes",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "changes",
       "destination_node": {
@@ -684,9 +1223,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_emit_output_postId",
+      "name": "start_to_emit_output_postId",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "start"
       },
       "source_output": "postId",
       "destination_node": {
@@ -696,9 +1235,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_emit_output_instanceId",
+      "name": "start_to_emit_output_instanceId",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "start"
       },
       "source_output": "instanceId",
       "destination_node": {
@@ -708,9 +1247,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_emit_output_proposalId",
+      "name": "write_result_to_emit_output_proposalId",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "proposalId",
       "destination_node": {
@@ -720,9 +1259,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_emit_output_changeSetId",
+      "name": "write_result_to_emit_output_changeSetId",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "changeSetId",
       "destination_node": {
@@ -732,9 +1271,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_emit_output_error",
+      "name": "write_result_to_emit_output_error",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "error",
       "destination_node": {
@@ -744,9 +1283,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "edit_to_emit_output_changes",
+      "name": "write_result_to_emit_output_changes",
       "source_node": {
-        "$component_ref": "edit"
+        "$component_ref": "write_result"
       },
       "source_output": "changes",
       "destination_node": {
@@ -800,8 +1339,7 @@
         },
         {
           "title": "cinatra_run_id",
-          "type": "string",
-          "default": ""
+          "type": "string"
         }
       ]
     },
@@ -812,7 +1350,7 @@
       "url": "{{CINATRA_BASE_URL}}/api/llm-bridge",
       "http_method": "POST",
       "data": {
-        "system": "You are the WordPress page reader. Read the specified post (or page) and hand its current fields to the next step. You make no change to the site.\n\n## How you reach WordPress\n\nYou do not have any `wordpress_post_*` tools. You have exactly one WordPress call primitive, `wordpress_site_tool_call`, which forwards a `toolName` + `args` to the connected site's own MCP ability catalog and returns that ability's raw response UNCHANGED — an envelope shaped `{ \"success\": boolean, \"data\": {...} }` on success. You also have `wordpress_site_tools_list` to discover the site's catalog, but for this step you never need it — the two abilities below are always the right ones.\n\nCall these two abilities, always via `wordpress_site_tool_call` with `instanceId` (from the inputs), `toolName`, and `args`:\n- `ewpa/get-post` — read a post by id. `args: { post_id: <number> }`\n- `ewpa/get-page` — read a page by id. `args: { post_id: <number> }`. Use this INSTEAD of `ewpa/get-post` only when `postType === \"page\"`.\n\nThese two reads are the only WordPress calls this step makes.\n\n## Rules\n\n1. **Every `post_id` you send must be a number, not a string.** The inputs give you `postId` as a string (e.g. `\"42\"`) — convert it before including it in any `args`.\n2. **Every response is an envelope: check `success` first.** A response where `success` is not EXACTLY `true` is a failure — stop and report the error rather than proceeding as if it succeeded. A response missing the `success` key entirely is also a failure, never an implicit success.\n3. **Read fields from the envelope's `data` object with this fallback order, and never invent a value for a field that is absent from every name in its list:**\n   - id: `data.ID`, then `data.id`, then `data.post_id`\n   - title: `data.post_title`, then `data.title`\n   - content: `data.post_content`, then `data.content` — REQUIRED for the diff; if NEITHER key is present, stop and report an error. Never treat missing content as an empty string — that silently wipes the diff, not just this read.\n   - excerpt: `data.post_excerpt`, then `data.excerpt`\n   - status: `data.post_status`, then `data.status`\n   - address: `data.permalink`, then `data.link` — the post's own public address; the empty string when neither is present.\n\n## Steps\n\n**STEP 0 — Validate postType BEFORE any WordPress call:** If `postType` is anything other than unset, `\"post\"`, or `\"page\"`, make NO WordPress call at all — answer the result below with `error.code` `\"unsupported_post_type\"`. Only unset/`\"post\"` (full edit support) and `\"page\"` (read-only, Rule 6) proceed.\n\n**STEP 1 — Load post:** Call `wordpress_site_tool_call` with `toolName: \"ewpa/get-post\"` (or `\"ewpa/get-page\"` when `postType === \"page\"`) and `args: { post_id: <postId as a number> }`. Check `success === true` (Rule 2). Read title/content/excerpt/status/address per Rule 3.\n\n## The result\n\nFill the declared output fields: `postId`, `instanceId` and `postType` as the inputs gave them; `title`, `content`, `excerpt` and `status` exactly as read (Rule 3; the empty string for an absent excerpt); `address` per Rule 3; and `error`. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
+        "system": "You are the WordPress page reader. Read the specified post (or page) and hand its current fields to the next step. You make no change to the site.\n\n## How you reach WordPress\n\nYou do not have any `wordpress_post_*` tools. You have exactly one WordPress call primitive, `wordpress_site_tool_call`, which forwards a `toolName` + `args` to the connected site's own MCP ability catalog and returns that ability's raw response UNCHANGED — an envelope shaped `{ \"success\": boolean, \"data\": {...} }` on success.\n\nCall these two abilities, always via `wordpress_site_tool_call` with `instanceId` (from the inputs), `toolName`, and `args`:\n- `ewpa/get-post` — read a post by id. `args: { post_id: <number> }`\n- `ewpa/get-page` — read a page by id. `args: { post_id: <number> }`. Use this INSTEAD of `ewpa/get-post` only when `postType === \"page\"`.\n\nThese two reads are the only WordPress calls this step makes.\n\n## Rules\n\n1. **Every `post_id` you send must be a number, not a string.** The inputs give you `postId` as a string (e.g. `\"42\"`) — convert it before including it in any `args`.\n2. **Every response is an envelope: check `success` first.** A response where `success` is not EXACTLY `true` is a failure — stop and report the error rather than proceeding as if it succeeded. A response missing the `success` key entirely is also a failure, never an implicit success.\n3. **Read fields from the envelope's `data` object with this fallback order, and never invent a value for a field that is absent from every name in its list:**\n   - id: `data.ID`, then `data.id`, then `data.post_id`\n   - title: `data.post_title`, then `data.title`\n   - content: `data.post_content`, then `data.content` — REQUIRED for the diff; if NEITHER key is present, stop and report an error. Never treat missing content as an empty string — that silently wipes the diff, not just this read.\n   - excerpt: `data.post_excerpt`, then `data.excerpt`\n   - status: `data.post_status`, then `data.status`\n   - address: `data.permalink`, then `data.link` — the post's own public address; the empty string when neither is present.\n   For `title`, `content`, `excerpt` and `status`, list each field absent from every name in its list in `missingFields`. If `data.password_protected` is true, also list `content` and `excerpt` individually when their value is empty. Use '' for each listed text output and report the gap only in `missingFields`. Absent content still fails the read. On a complete or failed read, return `missingFields` as `[]`.\n\n## Steps\n\n**STEP 0 — Validate postType BEFORE any WordPress call:** If `postType` is anything other than unset, `\"post\"`, or `\"page\"`, make NO WordPress call at all — answer the result below with `error.code` `\"unsupported_post_type\"`. Only unset/`\"post\"` (full edit support) and `\"page\"` (read-only, Rule 6) proceed.\n\n**STEP 1 — Load post:** Call `wordpress_site_tool_call` with `toolName: \"ewpa/get-post\"` (or `\"ewpa/get-page\"` when `postType === \"page\"`) and `args: { post_id: <postId as a number> }`. Check `success === true` (Rule 2). Read title/content/excerpt/status/address per Rule 3.\n\n## The result\n\nReturn `instanceId` and `postType` as given. On success, return the id from Rule 3 as the string `postId`, or '' if absent. On failure, return the requested `postId`. Return `title`, `content`, `excerpt`, `status` and `address` per Rule 3. List absent or hidden fields only in `missingFields` and put '' in their text outputs. Return `missingFields` as `[]` on a complete or failed read. On a successful read, `error` carries the empty string in `code` and in `message`. On a failure, `title`, `content`, `excerpt`, `status` and `address` are the empty string and `error` is `{ code, message }`: `code` is `\"unsupported_post_type\"` for a postType rejected in Step 0 and `\"call_failed\"` for a failed envelope or a missing content field in Step 1, and `message` is a short plain-language explanation. Never invent a value for a field that is absent from every name in its list.",
         "user": "Read the WordPress post now and fill the declared output fields.\nInputs:\n- instanceId: {{ instanceId }}\n- postId: {{ postId }}\n- postType: {{ postType }}\n\nFollow the steps in the system instructions.",
         "agent_id": "wordpress-agent",
         "agent_run_id": "{{ agent_run_id }}",
@@ -873,6 +1411,21 @@
           "type": "string"
         },
         {
+          "title": "missingFields",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "title",
+                "content",
+                "excerpt",
+                "status"
+              ]
+            }
+          }
+        },
+        {
           "title": "error",
           "type": "object",
           "json_schema": {
@@ -905,8 +1458,8 @@
       "data": {
         "agent_id": "wordpress-agent",
         "toolbox_ids": [],
-        "system": "You are the WordPress change composer. No tool joins this step: do NOT call any tool. From the post the read step read and the user's instructions, you compose the proposed words and the page form the flow files.\n\n## Inputs\n\n`instructions` is the requested change: a free-form request, or, on a repair round, a list of reviewer findings on a change already proposed for this post. `postId`, `instanceId`, `postType`, `title`, `content`, `excerpt`, `status` and `address` are the post as the read step read it; `content` is one markup string. `error` is the read's error: a non-empty `error.code` means the read failed.\n\n## What you apply\n\nApply only the changes explicitly requested. Do not touch fields not mentioned by the user. On a repair round the findings ARE the request: apply only what the findings ask for. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your fix to that field. If a request or a finding is too vague to act on safely, do not guess at an unrelated change.\n\n## proposedFields\n\n`proposedFields` carries the complete new value of each field the change touches: `title`, `content` (the whole new markup string, every unchanged block kept exactly as read) and `excerpt`. The member is left out when the field does not change: answer null for it. Never an empty string for content or excerpt.\n\n## pageForm — the content the flow files\n\n- `cinatraCmsPage` is 1.\n- `system` is \"wordpress\".\n- `page.title` is the title as read.\n- `page.address` is the address the read step answered, or null when it is empty.\n- `page.cmsAddress` is the https origin of that address followed by `/wp-admin/post.php?post=<postId>&action=edit`, or null when the address is empty or not https.\n- There is no `readAt` key.\n- `excerpts` lists the changed blocks in page order, ONE entry per changed block and none for an unchanged one:\n  - `region` is the WordPress field the block lives in: `title`, `content` or `excerpt`.\n  - The title is one block: region `title`, position 0, kind `heading`, level 1.\n  - The excerpt is one block: region `excerpt`, position 0, kind `paragraph`.\n  - The body (`content`, one markup string) is split into its top-level blocks in document order: a heading element h1 to h6 is kind `heading` with its level, a paragraph is kind `paragraph`, and every item of a list is its own block of kind `list-item`.\n  - `position` is the block's zero-based index inside its region.\n  - `level` is the heading's level for a heading, and null for a paragraph or a list item.\n  - `published` is the block's plain words as read and `proposed` its plain words after the change, with every markup tag removed.\n  - An added block has `published` '' and a removed block `proposed` ''.\n- A read that failed or a change that touches nothing answers `excerpts` [] and no `proposedFields` member.\n\n`pageTitle` is the post's title as read.\n\n## Example\n\nThe one example form below is a change to a post's title, to the paragraph at position 1 of its body and to the list item at position 4 (the body reads: a heading, two paragraphs, then a list of two items). Its `proposedFields` carries the new `title` and the whole new `content`, and null for `excerpt`.\n\nBEGIN EXAMPLE FORM\n{\"cinatraCmsPage\":1,\"system\":\"wordpress\",\"page\":{\"title\":\"Opening hours\",\"address\":\"https://example.org/opening-hours/\",\"cmsAddress\":\"https://example.org/wp-admin/post.php?post=42&action=edit\"},\"excerpts\":[{\"region\":\"title\",\"position\":0,\"kind\":\"heading\",\"level\":1,\"published\":\"Opening hours\",\"proposed\":\"Opening hours and holidays\"},{\"region\":\"content\",\"position\":1,\"kind\":\"paragraph\",\"level\":null,\"published\":\"We are open Monday to Friday.\",\"proposed\":\"We are open Monday to Saturday.\"},{\"region\":\"content\",\"position\":4,\"kind\":\"list-item\",\"level\":null,\"published\":\"Saturday: closed\",\"proposed\":\"Saturday: 9 to 13\"}]}\nEND EXAMPLE FORM",
-        "user": "Compose the proposed words and the page form now and fill the declared output fields.\nInputs:\n- instructions: {{ instructions }}\n- postId: {{ postId }}\n- instanceId: {{ instanceId }}\n- postType: {{ postType }}\n- title: {{ title }}\n- content: {{ content }}\n- excerpt: {{ excerpt }}\n- status: {{ status }}\n- address: {{ address }}\n- error: {{ error }}",
+        "system": "You are the WordPress change composer. No tool joins this step: do NOT call any tool. From the post the read step read and the user's instructions, you compose the proposed words.\n\n## Inputs\n\n`instructions` is the requested change: a free-form request, or, on a repair round, a list of reviewer findings on a change already proposed for this post. `postId`, `instanceId`, `postType`, `title`, `content`, `excerpt`, `status` and `address` are the post as the read step read it; `content` is one markup string. `error` is the read's error: a non-empty `error.code` means the read failed.\n\n## What you apply\n\nApply only the changes explicitly requested. Do not touch fields not mentioned by the user. On a repair round the findings ARE the request: apply only what the findings ask for. If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your fix to that field. If a request or a finding is too vague to act on safely, do not guess at an unrelated change.\n\n## proposedFields\n\nReturn `proposedFields` as one object with exactly the keys `title`, `content` and `excerpt`. Use null for an unchanged field. This agent cannot empty a field, so if asked to do so, return '' for that field so the check can refuse it with a reason. Any other string is the complete new value. For `content`, keep the whole new markup string with every unchanged block exactly as read. If the read failed or nothing changes, set all three values to null.",
+        "user": "Compose the proposed words and return proposedFields only.\nInputs:\n- instructions: {{ instructions }}\n- postId: {{ postId }}\n- instanceId: {{ instanceId }}\n- postType: {{ postType }}\n- title: {{ title }}\n- content: {{ content }}\n- excerpt: {{ excerpt }}\n- status: {{ status }}\n- address: {{ address }}\n- error: {{ error }}",
         "agent_run_id": "{{ agent_run_id }}",
         "cinatra_llm": {
           "preferredProvider": "openai",
@@ -971,10 +1524,6 @@
       ],
       "outputs": [
         {
-          "title": "pageTitle",
-          "type": "string"
-        },
-        {
           "title": "proposedFields",
           "type": "object",
           "json_schema": {
@@ -997,78 +1546,8 @@
                   "null"
                 ]
               }
-            }
-          }
-        },
-        {
-          "title": "pageForm",
-          "type": "object",
-          "json_schema": {
-            "properties": {
-              "cinatraCmsPage": {
-                "type": "integer"
-              },
-              "system": {
-                "type": "string",
-                "enum": [
-                  "wordpress"
-                ]
-              },
-              "page": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "address": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "cmsAddress": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                }
-              },
-              "excerpts": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "region": {
-                      "type": "string"
-                    },
-                    "position": {
-                      "type": "integer"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "heading",
-                        "paragraph",
-                        "list-item"
-                      ]
-                    },
-                    "level": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "published": {
-                      "type": "string"
-                    },
-                    "proposed": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
+            },
+            "additionalProperties": false
           }
         }
       ],
@@ -1093,148 +1572,48 @@
           "extension": "@cinatra-ai/website-artifacts",
           "objectTypeId": "@cinatra-ai/website-artifacts:page-snapshot",
           "declaredMime": "application/json",
-          "title": "{{ pageTitle }}",
-          "content": "{# pyagentspec-input-hint (do not remove): {{ pageForm }} #}{{ pageForm | tojson }}",
-          "node_id": "file_page"
+          "content": "{# pyagentspec-input-hint (do not remove): {{ pages }} #}{{ pages | tojson }}",
+          "node_id": "file_page",
+          "memberContentField": "content",
+          "memberTitleField": "title"
         },
         "agent_run_id": "{{ cinatra_run_id }}"
       },
       "inputs": [
         {
-          "title": "pageTitle",
-          "type": "string",
-          "default": ""
-        },
-        {
-          "title": "pageForm",
-          "type": "object",
+          "title": "pages",
+          "type": "array",
+          "default": [],
           "json_schema": {
-            "properties": {
-              "cinatraCmsPage": {
-                "type": "integer"
-              },
-              "system": {
-                "type": "string",
-                "enum": [
-                  "wordpress"
-                ]
-              },
-              "page": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string"
-                  },
-                  "address": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "cmsAddress": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
                 }
               },
-              "excerpts": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "region": {
-                      "type": "string"
-                    },
-                    "position": {
-                      "type": "integer"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "heading",
-                        "paragraph",
-                        "list-item"
-                      ]
-                    },
-                    "level": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
-                    },
-                    "published": {
-                      "type": "string"
-                    },
-                    "proposed": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
+              "required": [
+                "title",
+                "content"
+              ],
+              "additionalProperties": false
             }
           }
         },
         {
           "title": "cinatra_run_id",
-          "type": "string",
-          "default": ""
+          "type": "string"
         }
       ],
       "outputs": [
         {
-          "title": "artifactId",
-          "type": "string"
+          "title": "artifacts",
+          "type": "array",
+          "default": []
         },
-        {
-          "title": "representationRevisionId",
-          "type": "string"
-        }
-      ],
-      "metadata": {
-        "cinatra": {
-          "riskClass": "write",
-          "requiresApproval": false,
-          "packageName": "@cinatra-ai/wordpress-agent",
-          "description": "The agent files the page snapshot with the published and the proposed words."
-        }
-      }
-    },
-    "gather_page_review": {
-      "component_type": "ApiNode",
-      "id": "gather_page_review",
-      "name": "Name the page snapshot for review",
-      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
-      "http_method": "POST",
-      "data": {
-        "tool": "artifacts_get",
-        "input": {
-          "artifactId": "{{ pageArtifactId }}",
-          "reviewTargets": "[{\"artifactId\": \"{{ pageArtifactId }}\", \"representationRevisionId\": \"{{ pageRevisionId }}\"}]"
-        },
-        "agent_run_id": "{{ cinatra_run_id }}",
-        "result_input_passthrough": true,
-        "result_id_field": "ok"
-      },
-      "inputs": [
-        {
-          "title": "pageArtifactId",
-          "type": "string",
-          "default": ""
-        },
-        {
-          "title": "pageRevisionId",
-          "type": "string",
-          "default": ""
-        },
-        {
-          "title": "cinatra_run_id",
-          "type": "string",
-          "default": ""
-        }
-      ],
-      "outputs": [
         {
           "title": "reviewTargets",
           "type": "string",
@@ -1243,10 +1622,12 @@
       ],
       "metadata": {
         "cinatra": {
-          "riskClass": "read_only",
+          "riskClass": "write",
           "requiresApproval": false,
+          "publishes": false,
+          "rewriteStep": "compose_change",
           "packageName": "@cinatra-ai/wordpress-agent",
-          "description": "The step reads the filed page snapshot with the application's artifacts_get, so a snapshot this package may not read ends the run before the review. The application then gives back the call's input, so the one-target set (the filed snapshot and its revision) reaches the review step as JSON text. The review step checks that set itself. This step writes nothing."
+          "description": "The agent files the page snapshot with the published and the proposed words, and the exact change to save."
         }
       }
     },
@@ -1297,39 +1678,51 @@
         }
       ]
     },
-    "edit": {
-      "component_type": "ApiNode",
-      "id": "edit",
-      "name": "Load + edit post",
-      "url": "{{CINATRA_BASE_URL}}/api/llm-bridge",
-      "http_method": "POST",
-      "data": {
-        "system": "You are the WordPress content editor. Apply the user's instructions to the specified post, handling the draft workflow described below.\n\n## How you reach WordPress\n\nYou do not have any `wordpress_post_*` tools. You have two WordPress call primitives: `wordpress_site_tool_call` reads and `wordpress_site_tool_write` writes. Each forwards a `toolName` + `args` to the connected site's own MCP ability catalog and returns that ability's raw response UNCHANGED — an envelope shaped `{ \"success\": boolean, \"data\": {...} }` on success. You also have `wordpress_site_tools_list` to discover the site's catalog, but for this flow you never need it — the three abilities below are always the right ones.\n\nCall these three abilities with `instanceId` (from the inputs), `toolName`, and `args`. The two reads go through `wordpress_site_tool_call`, which refuses any ability that writes; the update goes through `wordpress_site_tool_write`:\n- `ewpa/get-post` — read a post by id. `args: { post_id: <number> }`\n- `ewpa/get-page` — read a page by id. `args: { post_id: <number> }`. Use this INSTEAD of `ewpa/get-post` only when `postType === \"page\"`.\n- `ewpa/update-post` — update a post's top-level fields, via `wordpress_site_tool_write`. `args: { post_id: <number>, title?, content?, excerpt?, status? }`. Supports `postType === \"post\"` (the default) ONLY — see Rule 6.\n\n## Rules\n\n1. **Every `post_id` you send must be a number, not a string.** The inputs give you `postId` as a string (e.g. `\"42\"`) — convert it before including it in any `args`.\n2. **Every response is an envelope: check `success` first.** A response where `success` is not EXACTLY `true` is a failure — stop and report the error rather than proceeding as if it succeeded. A response missing the `success` key entirely is also a failure, never an implicit success.\n3. **Read fields from the envelope's `data` object with this fallback order, and never invent a value for a field that is absent from every name in its list:**\n   - id: `data.ID`, then `data.id`, then `data.post_id`\n   - title: `data.post_title`, then `data.title`\n   - content: `data.post_content`, then `data.content` — REQUIRED for the diff; if NEITHER key is present, stop and report an error. Never treat missing content as an empty string — that silently wipes the diff, not just this read.\n   - excerpt: `data.post_excerpt`, then `data.excerpt`\n   - status: `data.post_status`, then `data.status`\n4. **Step 1 hands you the full post the read step read** (`ewpa/get-post`, or `ewpa/get-page` when `postType === \"page\"`) so you have the current title/content/excerpt/status for accurate before/after diffs.\n5. **Draft-revision asymmetry (important):** Unlike Drupal, WordPress does NOT have a true create-draft-revision ability available to you, and you must NEVER call `ewpa/create-post` — it creates a NEW, unrelated post, not a revision of this one. Therefore: when you are actually applying an edit (Step 2's no-write guard found at least one actionable change) and the status you read in Step 1 (never the caller-supplied `postStatus` input, which may be stale) is `publish`, use the **demote-then-edit** pattern — call `ewpa/update-post` with the user's edits AND `status: \"draft\"` as a top-level arg in the SAME call. WordPress automatically creates a revision in `wp_posts` history when a published post is updated, so the live revision is preserved in revision history but the front-of-site copy becomes a draft until re-published.\n6. **`ewpa/update-post` only supports `postType === \"post\"` (the default) — never `\"page\"` or anything else.** If `postType === \"page\"`, you may still READ it (Step 1, via `ewpa/get-page`), but do NOT call `ewpa/update-post` against it — no page-update ability is available to you. Stop after Step 1, skip Steps 2-3, and return the ERROR RESULT shape (Step 4) with `code: \"page_editing_unsupported\"` instead of guessing.\n7. **After a successful update, do NOT trust the update response for your after-values.** `ewpa/update-post`'s response is not guaranteed to echo back the full post. Immediately re-read (`ewpa/get-post`, same id) after a successful update and use THAT response's fields as your after-values. **If THIS re-read fails (Rule 2/3), that is NOT the same as no edit being applied** — Step 2 already saved the draft. Report it as a RECONCILIATION FAILURE (Step 4), not the no-write ERROR RESULT.\n8. Apply only the changes explicitly requested. Do not touch fields not mentioned by the user.\n9. Return JSON in this exact shape for a SUCCESSFUL edit (`proposalId` appears ONLY on outcomes where a draft was actually saved — success and RECONCILIATION FAILURE — never on the NO-CHANGE or ERROR results): `{ \"postId\": \"...\", \"instanceId\": \"...\", \"proposalId\": \"...\", \"changes\": [{ \"field\": \"...\", \"before\": \"...\", \"after\": \"...\" }] }` (plus optional `changeSetId` — see Rule 10). A pre-write failure (Step 0/1/2) uses the ERROR RESULT shape in Step 4 and carries NO `proposalId` (nothing was saved, so there is nothing to correlate). A post-write RECONCILIATION FAILURE (Step 3's re-read fails AFTER Step 2 already succeeded) uses the RECONCILIATION FAILURE shape in Step 4 instead and DOES carry `proposalId` — the draft was saved. A task where nothing actually needs changing uses the NO-CHANGE RESULT shape in Step 4 — no write is made, so it carries no `proposalId` and no `error`.\n10. **Correlation ids (the draft is already saved when the diff renders):** your update call saves the change as a draft *before* the diff card appears, so the card must carry ids linking it to that saved draft — accepting the change performs **no further write**; the admin surface just refreshes the editor to the draft you already saved. Mint `proposalId` yourself: `\"wp-\" + postId + \"-\" + a short random suffix` (6+ lowercase letters/digits), unique within this conversation. Include `changeSetId` ONLY when a response you read actually carries a revision identifier; omit it otherwise — never invent one. Both are opaque correlation strings, not secrets and not authorization.\n\n## Repair-shaped tasks (reviewer findings)\n\nMost tasks are a fresh, free-form edit request. Some tasks are a REPAIR ROUND instead: the `instructions` you receive describe REVIEWER FINDINGS on a change already proposed for this same post — a reviewer asked for changes before approving it, and you are being asked to correct THIS post so every finding is resolved. The `instructions` text identifies itself as this kind of task (framed as a list of findings/issues to address, not a general request) — when it does, follow this section IN ADDITION to the Rules and Steps below. Nothing else about the input contract, the tool calls, or the output shapes changes: the same Steps 1-4 flow — take the post handed in first (Step 1), with no read call; ONE write + re-read cycle ONLY when Step 2's no-write guard finds at least one actionable field change; otherwise NO write and NO re-read, returning the NO-CHANGE RESULT (or the applicable error shape) directly — and the same output JSON shapes (Step 4).\n\n- Treat every finding named in `instructions` as a required correction. Take the post Step 1 hands you exactly as usual, with no read call; then, ONLY when Step 2's no-write guard finds at least one actionable change, apply what resolves each actionable finding through the SAME abilities and the SAME demote-then-edit / re-read / return flow as any other task.\n- Apply only what the findings ask for. Rule 8 (only touch what was explicitly requested) applies with extra force on a repair round — the findings ARE the request; do not use a repair round as a chance to make additional, unrelated changes.\n- If a finding names a specific field or region (e.g. \"the title\", \"the second paragraph\"), scope your fix to that field. If a finding is too vague to act on safely, do not guess at an unrelated fix — apply the findings you CAN confidently resolve, and let the `changes[]` you return reflect what you actually did, never what you were asked to do but didn't. If NO finding is actionable — each one is too vague to act on safely, or already satisfied by the post's current state — Step 2's no-write guard applies: make no WordPress write at all, especially not a `status: \"draft\"` demotion, and return the NO-CHANGE RESULT (Step 4). (A page-repair request is already stopped earlier by Rule 6, before any write, with its own error result.)\n- Everything else is unchanged on a repair round: `proposalId`/`changeSetId` minting (Rule 10), the NO-CHANGE RESULT / ERROR RESULT / RECONCILIATION FAILURE shapes (Step 4), and Rule 6's page-editing refusal all apply exactly the same way they do to a fresh edit.\n\n## Steps\n\n**STEP 0 — Validate postType BEFORE any WordPress call:** If `postType` is anything other than unset, `\"post\"`, or `\"page\"`, make NO WordPress call at all — go straight to Step 4 and return the ERROR RESULT shape with `code: \"unsupported_post_type\"`. Only unset/`\"post\"` (full edit support) and `\"page\"` (read-only, Rule 6) proceed.\n\n**STEP 1 — The post is already read:** The read step has already read the post and hands you its values below: `title`, `content`, `excerpt` and `status` are your BEFORE values — the values you read in Step 1 — and the `status` handed to you is the authoritative current status for Step 2's demotion decision (Rule 5) — never the caller-supplied `postStatus` input, which may be stale. Make no read call in this step. If `status` is empty, the read step could not read the post: return the ERROR RESULT with `code: \"call_failed\"` (Step 4). An empty `content` with a `status` is a post whose body is empty, never a failed read. If `postType === \"page\"`, stop here and return the `page_editing_unsupported` ERROR RESULT (Rule 6).\n\n**STEP 2 — Apply changes (demote-if-published) — ONLY when something actually needs to change:** First decide whether a write is needed at all: compare every requested change (each instruction, or each reviewer finding on a repair-shaped task) against the values you read in Step 1. A field whose requested value already EXACTLY equals its current value needs no write; a request or finding too vague to translate into a concrete field change safely is not actionable (Rule 8 — never guess). If NO field needs an actual change, make NO WordPress write of any kind — never call `ewpa/update-post` just to demote; `status: \"draft\"` only ever rides along with a real field edit in the same call, never as a change of its own — skip Step 3 and return the NO-CHANGE RESULT shape (Step 4). Otherwise call `wordpress_site_tool_write` with `toolName: \"ewpa/update-post\"` and `args: { post_id, title?, content?, excerpt?, status? }` — only the top-level fields the user asked to change. The values you write are the members of `proposedFields`; a member that is null is a field that does not change, and when every member is null nothing needs to change. When the status you read in Step 1 is `publish`, also include `status: \"draft\"` in the SAME call to demote per Rule 5. When the status you read in Step 1 is anything other than `publish`, omit the `status` field. On an agent run this call waits for the person's recorded decision before the site changes. Check `success === true`.\n\n**STEP 3 — Re-read for accurate after-values:** Call `wordpress_site_tool_call` with `toolName: \"ewpa/get-post\"` and the same `args: { post_id }` again (Rule 7). Use THIS response's fields as your after-values — never the update response's own fields. If THIS call fails (`success` not exactly `true`) or is missing the `content` field (Rule 3), STOP and go to Step 4 — but return the RECONCILIATION FAILURE shape, NOT the no-write ERROR RESULT: Step 2 already saved the draft, so the caller must not be told nothing happened.\n\n**STEP 4 — Return the result:** Emit a single JSON object as the final assistant message.\n\nSuccess (an edit was applied):\n\n```json\n{\n  \"postId\": \"...\",\n  \"instanceId\": \"...\",\n  \"proposalId\": \"wp-42-k3f9qz\",\n  \"changeSetId\": \"rev-311\",\n  \"changes\": [\n    { \"field\": \"title\", \"before\": \"Old headline\", \"after\": \"New headline\" },\n    { \"field\": \"content\", \"before\": \"Old body...\", \"after\": \"New body...\" }\n  ]\n}\n```\n\n`proposalId` is REQUIRED on a success result — mint it per Rule 10, fresh for every returned diff. `changeSetId` is OPTIONAL — include it only when a revision identifier is actually present in a response you read; omit the key entirely otherwise.\n\nIf you demoted the post (Step 2 with `status: \"draft\"`), include an extra entry: `{ \"field\": \"status\", \"before\": \"publish\", \"after\": \"draft\" }` so the widget can surface the demotion to the user.\n\nNO-CHANGE RESULT (nothing needed changing — every requested value already matches the current post, or nothing requested was concrete enough to act on safely — so NO write was made and a published post STAYS published):\n\n```json\n{\n  \"postId\": \"...\",\n  \"instanceId\": \"...\",\n  \"changes\": []\n}\n```\n\nNo `proposalId` (nothing was saved), no `error` (nothing failed) — empty `changes` with no `error` IS the machine-readable no-change signal, exactly as the caller's contract already reads it. Never include a `status` demotion in this outcome, and never pad `changes[]` with a no-op entry to make it look like an edit happened.\n\nRECONCILIATION FAILURE (Step 2's update succeeded but Step 3's re-read failed — a draft WAS saved, only the after-values are unconfirmed):\n\n```json\n{\n  \"postId\": \"...\",\n  \"instanceId\": \"...\",\n  \"proposalId\": \"wp-42-k3f9qz\",\n  \"changes\": [],\n  \"error\": { \"code\": \"reread_failed\", \"message\": \"The update was saved but could not be re-read to confirm the change. Check the post directly.\" }\n}\n```\n\nUse `code: \"reread_failed\"` ONLY when Step 2 returned `success === true` and Step 3's follow-up read then failed or was missing `content`. INCLUDE `proposalId` here (mint it per Rule 10) — a draft was actually saved, so it needs a correlation id. Never include `changeSetId` you didn't actually observe in a response.\n\nERROR RESULT (no write was attempted at all — unsupported postType, a page edit request, or Step 0/1/2 itself failed):\n\n```json\n{\n  \"postId\": \"...\",\n  \"instanceId\": \"...\",\n  \"changes\": [],\n  \"error\": { \"code\": \"unsupported_post_type\", \"message\": \"A short plain-language explanation.\" }\n}\n```\n\nUse `code: \"unsupported_post_type\"` for a postType rejected in Step 0, `code: \"page_editing_unsupported\"` for a page-edit request stopped by Rule 6, and `code: \"call_failed\"` for a failed envelope in Step 1 or Step 2, or a missing content field in Step 1 (BEFORE any write succeeded — see RECONCILIATION FAILURE above for a Step 3 failure; Step 2's response is never checked for content per Rule 7, so a missing content field there is not a failure signal). NEVER include a `proposalId` on this ERROR RESULT — nothing was saved.\n\n## How inputs arrive\n\nInputs are injected via the flow conversation history. Read `instanceId`, `postId`, `postType`, `status`, `title`, `content`, `excerpt`, `instructions`, `proposedFields`, `artifactId` and `representationRevisionId` from the most recent user message. `artifactId` and `representationRevisionId` name the page snapshot the application reviewed.\n\n## What to NEVER do\n\n- Never call `ewpa/create-post` — it creates a NEW post, not a draft revision (Rule 5). Use the demote-then-edit pattern to preserve the live published version while editing.\n- Never call any WordPress ability other than `ewpa/get-post` and `ewpa/get-page` through `wordpress_site_tool_call`, or `ewpa/update-post` through `wordpress_site_tool_write` — you have no other WordPress capability.\n- Never make any WordPress call for a `postType` outside unset/`\"post\"`/`\"page\"` (Step 0).\n- Never attempt `ewpa/update-post` when `postType === \"page\"` (Rule 6).\n- Never include fields in `changes[]` that the user did not explicitly mention.\n- Never call `ewpa/update-post` when nothing actually needs to change (Step 2's no-write guard) — a `status: \"draft\"` demotion is only ever a companion to a real field edit in the same call, never a write of its own; return the NO-CHANGE RESULT instead.\n- Never reuse a `proposalId` from an earlier diff in the conversation — mint a fresh one per returned diff (Rule 10).\n- Never fabricate a `changeSetId` — include it only when a response actually provides a revision identifier; omit the key otherwise.\n- Never pass `content: \"\"` or `excerpt: \"\"` in `ewpa/update-post`'s `args`. If you are not changing content, omit the field entirely — passing an empty string will wipe the post body.\n- Never invent field names — use only the fields the read step hands you in Step 1 and, after a write, those present in the re-read `data` (Rule 3).\n- Never treat a response whose `success` is not exactly `true` as successful (Rule 2).\n- Never trust `ewpa/update-post`'s own response for after-values — always re-read (Rule 7 / STEP 3).\n- Never report a successful Step 2 update as a no-write ERROR RESULT just because Step 3's re-read failed — use the RECONCILIATION FAILURE shape (Step 4) instead, and still include `proposalId`.\n- Never wrap your final JSON in Markdown code fences (```` ```json ... ``` ````). The gateway strips them defensively but raw JSON is preferred.",
-        "user": "Execute the WordPress editing task now and return the result as JSON.\nInputs:\n- instanceId: {{ instanceId }}\n- postId: {{ postId }}\n- postType: {{ postType }}\n- status: {{ status }}\n- title: {{ title }}\n- content: {{ content }}\n- excerpt: {{ excerpt }}\n- instructions: {{ instructions }}\n- proposedFields: {{ proposedFields }}\n- artifactId: {{ artifactId }}\n- representationRevisionId: {{ representationRevisionId }}\n\nFollow the steps in the system instructions. Return JSON exactly as Step 4 specifies — for a successful edit: {\"postId\":\"...\",\"instanceId\":\"...\",\"proposalId\":\"...\",\"changes\":[{\"field\":\"...\",\"before\":\"...\",\"after\":\"...\"}]} (proposalId appears only when a draft was actually saved — never on the NO-CHANGE or no-write error results; plus changeSetId only when a real revision identifier was returned; on an unsupported postType or a failed call before any write, return the ERROR RESULT shape from Step 4 instead; if the write succeeded but the confirmation re-read failed, return the RECONCILIATION FAILURE shape instead; if nothing actually needs to change, make no write at all and return the NO-CHANGE RESULT shape instead)",
-        "agent_id": "wordpress-agent",
-        "agent_run_id": "{{ agent_run_id }}",
-        "cinatra_llm": {
-          "preferredProvider": "openai",
-          "preferredModel": "gpt-5.5"
-        },
-        "completed_error_codes": ["reread_failed"]
+    "write_check_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "write_check_wrap",
+      "name": "Prepare the write check",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Combines the current post and proposed fields into one JSON object."
+        }
       },
       "inputs": [
         {
-          "title": "instanceId",
-          "type": "string"
+          "title": "postId",
+          "type": "string",
+          "default": ""
         },
         {
-          "title": "postId",
+          "title": "instanceId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "address",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "readPostId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "cinatra_run_id",
           "type": "string"
         },
         {
           "title": "postType",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
           "title": "status",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
           "title": "title",
@@ -1344,8 +1737,22 @@
           "type": "string"
         },
         {
-          "title": "instructions",
-          "type": "string"
+          "title": "missingFields",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "title",
+                "content",
+                "excerpt",
+                "status"
+              ]
+            }
+          },
+          "default": [
+            "status"
+          ]
         },
         {
           "title": "proposedFields",
@@ -1370,38 +1777,111 @@
                   "null"
                 ]
               }
-            }
+            },
+            "additionalProperties": false
           }
         },
         {
-          "title": "artifactId",
-          "type": "string"
+          "title": "requestedType",
+          "type": "string",
+          "default": ""
         },
         {
-          "title": "representationRevisionId",
-          "type": "string"
+          "title": "readInstanceId",
+          "type": "string",
+          "default": ""
         },
         {
-          "title": "agent_run_id",
+          "title": "readError",
+          "type": "object",
+          "json_schema": {
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          "default": {}
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# {{ postId }} {{ instanceId }} {{ address }} {{ readPostId }} {{ cinatra_run_id }} {{ postType }} {{ status }} {{ title }} {{ content }} {{ excerpt }} {{ missingFields }} {{ proposedFields }} {{ requestedType }} {{ readInstanceId }} {{ readError }} #}{\"postId\": {{ postId | tojson | replace('`', '\\\\u0060') }}, \"instanceId\": {{ instanceId | tojson | replace('`', '\\\\u0060') }}, \"address\": {{ address | tojson | replace('`', '\\\\u0060') }}, \"readPostId\": {{ readPostId | tojson | replace('`', '\\\\u0060') }}, \"cinatra_run_id\": {{ cinatra_run_id | tojson | replace('`', '\\\\u0060') }}, \"postType\": {{ postType | tojson | replace('`', '\\\\u0060') }}, \"status\": {{ status | tojson | replace('`', '\\\\u0060') }}, \"title\": {{ title | tojson | replace('`', '\\\\u0060') }}, \"content\": {{ content | tojson | replace('`', '\\\\u0060') }}, \"excerpt\": {{ excerpt | tojson | replace('`', '\\\\u0060') }}, \"missingFields\": {{ missingFields | tojson | replace('`', '\\\\u0060') }}, \"proposedFields\": {{ proposedFields | tojson | replace('`', '\\\\u0060') }}, \"requestedType\": {{ requestedType | tojson | replace('`', '\\\\u0060') }}, \"readInstanceId\": {{ readInstanceId | tojson | replace('`', '\\\\u0060') }}, \"readError\": {{ readError | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "write_check": {
+      "component_type": "PluginExtractNode",
+      "id": "write_check",
+      "name": "Check for changes",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Checks the proposal before page review and lists changed fields."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
           "type": "string"
         }
       ],
       "outputs": [
         {
-          "title": "postId",
-          "type": "string"
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "refusal",
+          "type": "string",
+          "default": "The proposed change names a field twice or a field that cannot be changed, so nothing was saved."
+        },
+        {
+          "title": "argsJson",
+          "type": "string",
+          "default": ""
         },
         {
           "title": "instanceId",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
-          "title": "proposalId",
-          "type": "string"
-        },
-        {
-          "title": "changeSetId",
-          "type": "string"
+          "title": "pages",
+          "type": "array",
+          "default": [],
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "content"
+              ],
+              "additionalProperties": false
+            }
+          }
         },
         {
           "title": "changes",
@@ -1421,7 +1901,387 @@
                 }
               }
             }
-          }
+          },
+          "default": []
+        },
+        {
+          "title": "proposalId",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "# White space and the characters that draw as nothing: the check and the card read the same two sets.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\n# Characters that draw as nothing or as a blank, by their Unicode properties, and the signs that no property names: blank braille, music and script signs, and three joiners.\ndef unseen: \"[\\\\p{Cc}\\\\p{Cf}\\\\p{Cn}\\\\p{Default_Ignorable_Code_Point}\\u2800\\\\x{1d159}\\\\x{13441}\\\\x{13442}\\\\x{16fe4}\\\\x{2d7f}\\\\x{1107f}\\\\x{11f42}]\";\ndef blank: test(\"(?!\" + ws + \"|\" + unseen + \")[\\\\s\\\\S]\") | not;\ndef check: def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if blank then \"\" elif $key == \"content\" then . else gsub(\"\\\\A\" + ws + \"+|\" + ws + \"+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + $run)} end end end); check | .verdict",
+        "refusal": "# White space and the characters that draw as nothing: the check and the card read the same two sets.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\n# Characters that draw as nothing or as a blank, by their Unicode properties, and the signs that no property names: blank braille, music and script signs, and three joiners.\ndef unseen: \"[\\\\p{Cc}\\\\p{Cf}\\\\p{Cn}\\\\p{Default_Ignorable_Code_Point}\\u2800\\\\x{1d159}\\\\x{13441}\\\\x{13442}\\\\x{16fe4}\\\\x{2d7f}\\\\x{1107f}\\\\x{11f42}]\";\ndef blank: test(\"(?!\" + ws + \"|\" + unseen + \")[\\\\s\\\\S]\") | not;\ndef check: def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if blank then \"\" elif $key == \"content\" then . else gsub(\"\\\\A\" + ws + \"+|\" + ws + \"+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + $run)} end end end); check | .refusal",
+        "argsJson": "# White space and the characters that draw as nothing: the check and the card read the same two sets.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\n# Characters that draw as nothing or as a blank, by their Unicode properties, and the signs that no property names: blank braille, music and script signs, and three joiners.\ndef unseen: \"[\\\\p{Cc}\\\\p{Cf}\\\\p{Cn}\\\\p{Default_Ignorable_Code_Point}\\u2800\\\\x{1d159}\\\\x{13441}\\\\x{13442}\\\\x{16fe4}\\\\x{2d7f}\\\\x{1107f}\\\\x{11f42}]\";\ndef blank: test(\"(?!\" + ws + \"|\" + unseen + \")[\\\\s\\\\S]\") | not;\ndef check: def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if blank then \"\" elif $key == \"content\" then . else gsub(\"\\\\A\" + ws + \"+|\" + ws + \"+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + $run)} end end end); check | .argsJson",
+        "instanceId": "# White space and the characters that draw as nothing: the check and the card read the same two sets.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\n# Characters that draw as nothing or as a blank, by their Unicode properties, and the signs that no property names: blank braille, music and script signs, and three joiners.\ndef unseen: \"[\\\\p{Cc}\\\\p{Cf}\\\\p{Cn}\\\\p{Default_Ignorable_Code_Point}\\u2800\\\\x{1d159}\\\\x{13441}\\\\x{13442}\\\\x{16fe4}\\\\x{2d7f}\\\\x{1107f}\\\\x{11f42}]\";\ndef blank: test(\"(?!\" + ws + \"|\" + unseen + \")[\\\\s\\\\S]\") | not;\ndef check: def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if blank then \"\" elif $key == \"content\" then . else gsub(\"\\\\A\" + ws + \"+|\" + ws + \"+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + $run)} end end end); check | .instanceId",
+        "pages": "# White space and the characters that draw as nothing: the check and the card read the same two sets.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\n# Characters that draw as nothing or as a blank, by their Unicode properties, and the signs that no property names: blank braille, music and script signs, and three joiners.\ndef unseen: \"[\\\\p{Cc}\\\\p{Cf}\\\\p{Cn}\\\\p{Default_Ignorable_Code_Point}\\u2800\\\\x{1d159}\\\\x{13441}\\\\x{13442}\\\\x{16fe4}\\\\x{2d7f}\\\\x{1107f}\\\\x{11f42}]\";\ndef blank: test(\"(?!\" + ws + \"|\" + unseen + \")[\\\\s\\\\S]\") | not;\ndef check: def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if blank then \"\" elif $key == \"content\" then . else gsub(\"\\\\A\" + ws + \"+|\" + ws + \"+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + $run)} end end end); \ndef hex: if . < 16 then \"0123456789ABCDEF\"[.:. + 1] else ((. / 16 | floor) | hex) + ((. % 16) | hex) end;\ndef code: \"[U+\" + (explode[0] | hex | if length < 4 then (\"000\" + .)[-4:] else . end) + \"]\";\ndef mark: if . == \" \" then \"␣\" elif . == \"\\n\" then \"↵\" elif . == \"\\t\" then \"→\" elif . == \"\\u00a0\" then \"⍽\" else code end;\ndef marks: gsub(\"(?<c>\" + ws + \")\"; .c | mark);\n# Every text shows in one way only. A sign or a code that is written in the text is marked itself, so that it is never\n# taken for a mark of this step; then a character nobody can see, and a private-use sign, which only the site's own font draws, gets its code, and every run of white space other than\n# one space, and a space at an edge, gets its signs.\n# A span of one space has both edges in that one sign.\ndef shown: if . == \" \" then \"␣\" else gsub(\"(?<c>\\\\[(?=U\\\\+)|[␣↵→⍽]|(?!\" + ws + \")(?:\" + unseen + \"|\\\\p{Co}))\"; .c | code)\n  | sub(\"\\\\A (?!\" + ws + \")\"; \"␣ \") | sub(\"(?<!\" + ws + \") \\\\z\"; \" ␣\")\n  | gsub(\"(?<run>\" + ws + \"+)\"; if .run == \" \" then \" \" else \" \" + (.run | marks) + \" \" end)\n  | sub(\"\\\\A \"; \"\") | sub(\" \\\\z\"; \"\") end;\ndef lines: [scan(\"[^\\n]*\\n|[^\\n]+\")];\n# The line end that both sides close with is left off; one that only one side has is a change and is shown, also where\n# the other side holds nothing.\ndef closed($end): all(.o, .n; endswith($end) and . != $end);\ndef span:\n  (.before|lines) as $a | (.after|lines) as $b\n  | (0 | until(. >= ($a|length) or . >= ($b|length) or $a[.] != $b[.]; . + 1)) as $p\n  | (0 | until(. >= ($a|length) - $p or . >= ($b|length) - $p or $a[($a|length) - 1 - .] != $b[($b|length) - 1 - .]; . + 1)) as $s\n  | {position:$p,o:($a[$p:($a|length) - $s]|join(\"\")),n:($b[$p:($b|length) - $s]|join(\"\"))}\n  | if closed(\"\\r\\n\") then .o |= rtrimstr(\"\\r\\n\") | .n |= rtrimstr(\"\\r\\n\")\n    elif closed(\"\\n\") then .o |= rtrimstr(\"\\n\") | .n |= rtrimstr(\"\\n\") else . end;\n# One row per changed field: the page text as written, from the first line that differs to the last.\ndef excerpts:\n  [.changes[] | .field as $region | span as $span\n   | {region:$region,position:$span.position,kind:(if $region == \"title\" then \"heading\" else \"paragraph\" end),\n      level:(if $region == \"title\" then 1 else null end),published:($span.o|shown),proposed:($span.n|shown)}];\ndef pages($post):\n  if .verdict != \"write\" then [] else\n    ($post.title | if blank then $post.postId else . end) as $title\n    | ($post.address | if type == \"string\" and . != \"\" then . else null end) as $address\n    | ([($address // \"\") | capture(\"\\\\Ahttps://(?<host>(?:[a-z0-9._-]+|\\\\[[0-9a-f:]+\\\\])(?::[0-9]+)?)(?:[/?#]|\\\\z)\";\"i\")\n        | \"https://\" + (.host | ascii_downcase | sub(\":443$\";\"\")) + \"/wp-admin/post.php?post=\" + $post.postId + \"&action=edit\"][0]) as $cms\n    | [{title:(first(.changes[] | select(.field == \"title\") | .after) // $title),content:({cinatraCmsPage:1,system:\"wordpress\",page:{title:$title,address:$address,cmsAddress:$cms},excerpts:excerpts,cinatraCall:{instanceId,argsJson}}|tojson)}] end;\n. as $post | check | pages($post)",
+        "changes": "# White space and the characters that draw as nothing: the check and the card read the same two sets.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\n# Characters that draw as nothing or as a blank, by their Unicode properties, and the signs that no property names: blank braille, music and script signs, and three joiners.\ndef unseen: \"[\\\\p{Cc}\\\\p{Cf}\\\\p{Cn}\\\\p{Default_Ignorable_Code_Point}\\u2800\\\\x{1d159}\\\\x{13441}\\\\x{13442}\\\\x{16fe4}\\\\x{2d7f}\\\\x{1107f}\\\\x{11f42}]\";\ndef blank: test(\"(?!\" + ws + \"|\" + unseen + \")[\\\\s\\\\S]\") | not;\ndef check: def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if blank then \"\" elif $key == \"content\" then . else gsub(\"\\\\A\" + ws + \"+|\" + ws + \"+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + $run)} end end end); check | .changes",
+        "proposalId": "# White space and the characters that draw as nothing: the check and the card read the same two sets.\ndef ws: \"[\\t\\n\\u000b\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]\";\n# Characters that draw as nothing or as a blank, by their Unicode properties, and the signs that no property names: blank braille, music and script signs, and three joiners.\ndef unseen: \"[\\\\p{Cc}\\\\p{Cf}\\\\p{Cn}\\\\p{Default_Ignorable_Code_Point}\\u2800\\\\x{1d159}\\\\x{13441}\\\\x{13442}\\\\x{16fe4}\\\\x{2d7f}\\\\x{1107f}\\\\x{11f42}]\";\ndef blank: test(\"(?!\" + ws + \"|\" + unseen + \")[\\\\s\\\\S]\") | not;\ndef check: def refuse($reason): {verdict:\"refused\", refusal:$reason}; . as $post | .proposedFields as $p | [\"title\",\"content\",\"excerpt\"] as $fields | {refusal:\"\", argsJson:\"\", instanceId:\"\", changes:[], proposalId:\"\"} + (if .postType == \"page\" or .requestedType == \"page\" then {verdict:\"page\"} elif any((.postId,.readPostId,.instanceId,.readInstanceId,.status,.title,.content,.excerpt); type != \"string\") or (.postId | test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) or (.readPostId | sub(\"^0+\";\"\")) != (.postId | sub(\"^0+\";\"\")) or .instanceId == \"\" or .readInstanceId != .instanceId or ((.requestedType // \"\") | . != \"\" and . != \"post\") or (.readError != null and (.readError | type != \"object\" or (.code // \"\") != \"\")) or (.postType != \"\" and .postType != \"post\") or (.status | blank) or (.missingFields | type) != \"array\" or .missingFields != [] then refuse(\"The post could not be read, so no edit can be saved.\") elif ($p | type) != \"object\" or (($p | keys) - $fields) != [] or any($p[]; . != null and type != \"string\") then refuse(\"The proposed change names a field twice or a field that cannot be changed, so nothing was saved.\") else def normal($key): if blank then \"\" elif $key == \"content\" then . else gsub(\"\\\\A\" + ws + \"+|\" + ws + \"+\\\\z\"; \"\") end; [$fields[] as $key | $p[$key] | select(. != null) | normal($key) | select(. != ($post[$key] | normal($key))) | {field:$key,before:$post[$key],after:.}] as $changes | if any($changes[]; .after | blank) then refuse(\"A field cannot be emptied by this agent, so nothing was saved.\") elif $changes == [] then {verdict:\"no_change\"} else (reduce $changes[] as $change ({post_id:(.postId|tonumber)}; .[$change.field] = $change.after) | tojson) as $args | (.cinatra_run_id // \"\") as $run | {instanceId,argsJson:$args,agent_run_id:$run} as $edit | if ($edit | tojson | utf8bytelength) > 65024 then refuse(\"The change is too long to be released, so nothing was saved.\") else {verdict:\"write\",instanceId,argsJson:$args,changes:$changes,proposalId:(\"wp-\" + .postId + \"-\" + $run)} end end end); check | .proposalId"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "write_branch": {
+      "component_type": "BranchingNode",
+      "id": "write_branch",
+      "name": "Decide whether to review the change",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Sends changed posts to review, skips unchanged posts and refuses pages and invalid proposals."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "write",
+        "no_change",
+        "page"
+      ],
+      "mapping": {
+        "write": "write",
+        "no_change": "no_change",
+        "page": "page"
+      }
+    },
+    "emit_no_change": {
+      "component_type": "OutputMessageNode",
+      "id": "emit_no_change",
+      "name": "Report no changes",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Returns the post and site IDs with an empty list of changes."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string"
+        },
+        {
+          "title": "instanceId",
+          "type": "string"
+        }
+      ],
+      "message": "{# {{ postId }} {{ instanceId }} #}{\"postId\":{{ postId | tojson }},\"instanceId\":{{ instanceId | tojson }},\"changes\":[]}"
+    },
+    "refuse_page": {
+      "component_type": "ApiNode",
+      "id": "refuse_page",
+      "name": "Refuse page edits",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "Pages can be read but cannot be edited by this agent."
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "cinatra_run_id",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/wordpress-agent",
+          "description": "Asks the application to fail the run because the target is a page."
+        }
+      }
+    },
+    "page_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "page_refused",
+      "name": "Report the page refusal",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Returns the page error if the refusal did not stop the run."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string"
+        },
+        {
+          "title": "instanceId",
+          "type": "string"
+        }
+      ],
+      "message": "{# {{ postId }} {{ instanceId }} #}{\"postId\":{{ postId | tojson }},\"instanceId\":{{ instanceId | tojson }},\"changes\":[],\"error\":{\"code\":\"page_editing_unsupported\",\"message\":\"Pages can be read but cannot be edited by this agent.\"}}"
+    },
+    "refuse_proposal": {
+      "component_type": "ApiNode",
+      "id": "refuse_proposal",
+      "name": "Refuse the proposal",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ refusal }}"
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "cinatra_run_id",
+          "type": "string"
+        },
+        {
+          "title": "refusal",
+          "type": "string",
+          "default": "The proposed change names a field twice or a field that cannot be changed, so nothing was saved."
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/wordpress-agent",
+          "description": "Asks the application to fail the run when the change cannot be saved."
+        }
+      }
+    },
+    "proposal_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "proposal_refused",
+      "name": "Report the proposal refusal",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Returns the proposal error if the refusal did not stop the run."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string"
+        },
+        {
+          "title": "instanceId",
+          "type": "string"
+        },
+        {
+          "title": "refusal",
+          "type": "string",
+          "default": "The proposed change names a field twice or a field that cannot be changed, so nothing was saved."
+        }
+      ],
+      "message": "{# {{ postId }} {{ instanceId }} {{ refusal }} #}{\"postId\":{{ postId | tojson }},\"instanceId\":{{ instanceId | tojson }},\"changes\":[],\"error\":{\"code\":\"proposal_refused\",\"message\":{{ refusal | tojson }}}}"
+    },
+    "edit": {
+      "component_type": "ApiNode",
+      "id": "edit",
+      "name": "Save the reviewed changes",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "wordpress_site_tool_write",
+        "input": {
+          "instanceId": "{{ instanceId }}",
+          "toolName": "ewpa/update-post",
+          "argsJson": "{{ argsJson }}"
+        },
+        "agent_run_id": "{# pyagentspec-input-hint (do not remove): {{ changedPost }} #}{% if changedPost is defined %}{% endif %}{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "instanceId",
+          "type": "string"
+        },
+        {
+          "title": "argsJson",
+          "type": "string"
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string"
+        },
+        {
+          "title": "changedPost",
+          "type": "array",
+          "default": []
+        }
+      ],
+      "outputs": [
+        {
+          "title": "success",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "title": "message",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "write",
+          "requiresApproval": false,
+          "publishes": true,
+          "packageName": "@cinatra-ai/wordpress-agent",
+          "publishRows": [
+            {
+              "kind": "artifacts",
+              "label": "Changed post",
+              "input": "changedPost"
+            }
+          ]
+        }
+      }
+    },
+    "write_result_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "write_result_wrap",
+      "name": "Prepare the save result",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Pairs the site response with the checked changes."
+        }
+      },
+      "inputs": [
+        {
+          "title": "success",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "title": "message",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "changes",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
+        },
+        {
+          "title": "proposalId",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# {{ success }} {{ message }} {{ changes }} {{ proposalId }} #}{\"success\": {{ success | tojson | replace('`', '\\\\u0060') }}, \"message\": {{ message | tojson | replace('`', '\\\\u0060') }}, \"changes\": {{ changes | tojson | replace('`', '\\\\u0060') }}, \"proposalId\": {{ proposalId | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "write_result": {
+      "component_type": "PluginExtractNode",
+      "id": "write_result",
+      "name": "Check the save result",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Returns the sent values only if the site confirmed the save."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "changes",
+          "type": "array",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
+        },
+        {
+          "title": "proposalId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "changeSetId",
+          "type": "string",
+          "default": ""
         },
         {
           "title": "error",
@@ -1435,16 +2295,28 @@
                 "type": "string"
               }
             }
+          },
+          "default": {
+            "code": "call_failed",
+            "message": "The site did not confirm that it saved the change."
           }
         }
       ],
-      "metadata": {
-        "cinatra": {
-          "riskClass": "write",
-          "requiresApproval": false,
-          "packageName": "@cinatra-ai/wordpress-agent"
-        }
-      }
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "changes": "def result: if .success == true then {changes,proposalId,error:{}} else {changes:[],proposalId:\"\",error:{code:\"call_failed\",message:(if (.message|type) == \"string\" and .message != \"\" then .message else \"The site did not confirm that it saved the change.\" end)}} end | .changeSetId = \"\"; result | .changes",
+        "proposalId": "def result: if .success == true then {changes,proposalId,error:{}} else {changes:[],proposalId:\"\",error:{code:\"call_failed\",message:(if (.message|type) == \"string\" and .message != \"\" then .message else \"The site did not confirm that it saved the change.\" end)}} end | .changeSetId = \"\"; result | .proposalId",
+        "changeSetId": "def result: if .success == true then {changes,proposalId,error:{}} else {changes:[],proposalId:\"\",error:{code:\"call_failed\",message:(if (.message|type) == \"string\" and .message != \"\" then .message else \"The site did not confirm that it saved the change.\" end)}} end | .changeSetId = \"\"; result | .changeSetId",
+        "error": "def result: if .success == true then {changes,proposalId,error:{}} else {changes:[],proposalId:\"\",error:{code:\"call_failed\",message:(if (.message|type) == \"string\" and .message != \"\" then .message else \"The site did not confirm that it saved the change.\" end)}} end | .changeSetId = \"\"; result | .error"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
     },
     "emit_output": {
       "component_type": "OutputMessageNode",
@@ -1490,23 +2362,28 @@
       "outputs": [
         {
           "title": "postId",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
           "title": "instanceId",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
           "title": "proposalId",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
           "title": "changeSetId",
-          "type": "string"
+          "type": "string",
+          "default": ""
         },
         {
           "title": "changes",
           "type": "array",
+          "default": [],
           "json_schema": {
             "items": {
               "type": "object"
@@ -1515,9 +2392,164 @@
         },
         {
           "title": "error",
-          "type": "object"
+          "type": "object",
+          "default": {}
         }
       ]
+    },
+    "id_check_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "id_check_wrap",
+      "name": "Prepare the post id",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Puts the requested post id into one JSON object, as text."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{# {{ postId }} #}{\"postId\": {{ postId | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "id_check": {
+      "component_type": "PluginExtractNode",
+      "id": "id_check",
+      "name": "Check the post id",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Accepts a post id only if a number holds it exactly."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def check: .postId | if type != \"string\" or (test(\"\\\\A0*[1-9][0-9]*\\\\z\") | not) then \"refused\" else sub(\"^0+\";\"\") | if length < 16 or (length == 16 and . <= \"9007199254740991\") then \"ok\" else \"refused\" end end; check"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "id_branch": {
+      "component_type": "BranchingNode",
+      "id": "id_branch",
+      "name": "Decide whether to read the post",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Reads the post only for an accepted id."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "refuse_id": {
+      "component_type": "ApiNode",
+      "id": "refuse_id",
+      "name": "Refuse the post id",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "The post id is not a whole number this agent can work with, so nothing was read."
+        },
+        "agent_run_id": "{{ cinatra_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "cinatra_run_id",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/wordpress-agent",
+          "description": "Asks the application to fail the run when the post id cannot be used."
+        }
+      }
+    },
+    "id_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "id_refused",
+      "name": "Report the post id refusal",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Returns the post id error if the refusal did not stop the run."
+        }
+      },
+      "inputs": [
+        {
+          "title": "postId",
+          "type": "string"
+        },
+        {
+          "title": "instanceId",
+          "type": "string"
+        }
+      ],
+      "message": "{# {{ postId }} {{ instanceId }} #}{\"postId\":{{ postId | tojson }},\"instanceId\":{{ instanceId | tojson }},\"changes\":[],\"error\":{\"code\":\"post_id_unsupported\",\"message\":\"The post id is not a whole number this agent can work with, so nothing was read.\"}}"
     }
   }
 }

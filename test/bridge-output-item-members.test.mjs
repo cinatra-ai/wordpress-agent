@@ -1,23 +1,3 @@
-// Bridge outputs declare their item members — cinatra-ai/wordpress-agent#43.
-//
-// The runtime asks the model for exactly the shape a bridge node declares. An
-// object level with no declared members is sent CLOSED and EMPTY, so an answer
-// carries nothing inside it and structured consumers get unfielded entries.
-// Issue #43 named two outputs of this pack measured that way at the flow this
-// pack shipped at 5caf24d4 — `changes` and `error` on the `edit` bridge node.
-//
-// Both are declared at this head, from the shapes this pack's OWN system prompt
-// already spells out to the model (Step 4 of `edit`'s system instructions and
-// its user message): a change entry is `{ field, before, after }`, and the
-// error object is `{ code, message }`. This suite holds that closed: it mirrors
-// the host loader's own derivation pass (`_declared_members` /
-// `_declared_items` / `_output_property_json_schema`, both agentspec spellings,
-// the branch keywords and the array-without-items case) and asserts the pass
-// reports nothing free-form anywhere in this flow.
-//
-// Every assertion below fails on the flow this pack shipped at 5caf24d4 and
-// passes here.
-
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -133,8 +113,7 @@ function bridgeNodes(node, found = []) {
 }
 
 const nodes = bridgeNodes(oas);
-const nodeById = new Map(nodes.map((n) => [n.id, n]));
-const outputs = (id) => nodeById.get(id)?.outputs ?? [];
+const outputs = (id) => oas.$referenced_components[id]?.outputs ?? [];
 const output = (id, title) => outputs(id).find((o) => o?.title === title);
 
 /** A shape is intentionally open only where its own description records that. */
@@ -167,12 +146,9 @@ test("no bridge output of this flow leaves a level without declared members", ()
   );
 });
 
-test("`changes` declares the entry members the editor's own instructions promise", () => {
-  // `changes` was the free-form list of #43 (the flow at 5caf24d4, oas.json:436):
-  // an `items` object with no `properties`. The members below are the ones the
-  // `edit` node's own system prompt and user message spell out to the model.
-  const changes = output("edit", "changes");
-  assert.ok(changes, "the flow carries the `edit` bridge node's `changes` output");
+test("changes declares the fields sent to the caller", () => {
+  const changes = output("write_result", "changes");
+  assert.deepEqual(changes, output("write_check", "changes"));
   assert.equal(changes.type, "array");
   const items = changes.json_schema.items;
   assert.deepEqual(Object.keys(items.properties).sort(), ["after", "before", "field"]);
@@ -181,12 +157,8 @@ test("`changes` declares the entry members the editor's own instructions promise
   assert.deepEqual(freeFormLevels(changes), []);
 });
 
-test("`error` declares the members every error result of Step 4 carries", () => {
-  // `error` was the free-form object of #43 (the flow at 5caf24d4, oas.json:445):
-  // a bare object with no `properties`. ERROR RESULT and RECONCILIATION FAILURE
-  // in the node's own Step 4 both carry exactly `code` and `message`.
-  const error = output("edit", "error");
-  assert.ok(error, "the flow carries the `edit` bridge node's `error` output");
+test("the save error declares code and message", () => {
+  const error = output("write_result", "error");
   assert.equal(error.type, "object");
   const members = error.json_schema.properties;
   assert.deepEqual(Object.keys(members).sort(), ["code", "message"]);
