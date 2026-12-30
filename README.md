@@ -1,20 +1,20 @@
 # WordPress Agent
 
-Edit a post on a connected WordPress site from a plain-language instruction — "tighten the intro", "swap the headline" — and get back a precise before-and-after diff of every field that changed. Preserves revision history when editing a published post. Pages are read-only in this release.
+Edit the title, content or excerpt of a WordPress post from a plain-language request. Pages are read-only.
 
-**Purpose.** Bridges Cinatra's content-edit interface to the connected site's own MCP ability catalog through Cinatra's governed site-tool channel: reads the post, applies only the requested changes, returns a structured diff.
+**Usage.** Install `@cinatra-ai/wordpress-agent` from the Cinatra marketplace. Use the content editor or `/api/agents/wordpress-content-editor/stream`. Supply the strings `instanceId`, `postId` (numeric) and `instructions`; `postType` defaults to `post`, `postStatus` is optional.
 
-**Install.** Add `@cinatra-ai/wordpress-agent` from the Cinatra marketplace. The agent resolves the connected site from the instance record — no extra server configuration is needed.
+The agent proposes edits, and a fixed step builds the review from the same fields it saves. A review remark starts a new run. The publish card shows each changed field's page text, before and after, with markup as text. Unusual white space is shown as signs; unseen characters and private-use signs (site icons) as their code. Select **Allow** to save. A published post changes at once; a draft stays a draft.
 
-**Configuration.** Supply `instanceId` (your registered WordPress instance), `postId`, `postType` (`post`, the default; `page` is read-only), `postStatus` (`publish` or `draft`), and a plain-language `instructions` string.
+The agent cannot empty a field. It refuses incomplete reads, hidden text and invalid proposals. It reads nothing for a post id that is not a whole number up to 9007199254740991.
 
-**Usage.** Trigger via the Cinatra content editor or the A2A API at `/api/agents/wordpress-content-editor/stream`. For a published post the agent demotes it to draft before applying changes; for a draft it writes directly.
+**Limits.** The card does not show which field a row belongs to or where the change is; unchanged lines between two edits share a row. Look-alike characters look alike, and mixed right-to-left text follows the browser. A change made on the site while the review waits is overwritten. The read step answers through a model. The site can filter markup on save.
 
-**Development.** Start the local stack with `docker compose --profile wordpress up -d`. Runs on port 3021; override with `WP_CONTENT_EDITOR_A2A_URL` in `.env.local`.
+**Result.** `postId`, `instanceId`, `changes` (`field`, `before`, `after`) and, on a confirmed save, `proposalId`.
 
-**API contract.** Inputs: `instanceId`, `postId`, `postType`, `postStatus`, `instructions` (all strings). Success: `postId`, `instanceId`, `proposalId` (required), optional `changeSetId`, and `changes: [{field, before, after}]`; a demote also adds a status entry. Failure: empty `changes` plus `error.code` — `unsupported_post_type` / `page_editing_unsupported` / `call_failed` (no `proposalId`) or `reread_failed` (write saved, reread failed; `proposalId` included).
+If `changes` is empty, check `error.code`. A failure can report `unsupported_post_type`, `page_editing_unsupported`, `post_id_unsupported`, `proposal_refused` or `call_failed`. Without an error, nothing changed.
 
-**Troubleshooting.** A `500` usually means `instanceId` doesn't match a registered connection — check workspace settings. Empty `changes` alone isn't proof of a no-op — check `error` first (absent = no matching field; present = failed, or for `reread_failed`, saved but unconfirmed).
+**Development.** Start the local stack with `docker compose --profile wordpress up -d`. The agent uses port 3021. Set `WP_CONTENT_EDITOR_A2A_URL` in `.env.local` to override the URL.
 
 ## Works with
 - WordPress
@@ -22,6 +22,5 @@ Edit a post on a connected WordPress site from a plain-language instruction — 
 ## Capabilities
 - Edit a WordPress post from a natural-language instruction
 - Return a precise before-and-after diff of every field that changed
-- Preserve WordPress revision history when editing a published post
-- Touch only the fields you asked to change — leave the rest untouched
-- Read a page for reference (`postType: "page"`) — page editing not yet supported
+- Touch only the fields you asked to change and leave the rest untouched
+- Read a page for reference (`postType: "page"`); page editing is not yet supported

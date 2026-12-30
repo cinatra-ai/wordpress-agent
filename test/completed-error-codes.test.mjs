@@ -1,16 +1,4 @@
-// Which error codes end a model step as completed.
-//
-// A model step (an ApiNode on the application's model bridge) answers a
-// failure with a non-empty `error.code`. The application ends the step, and so
-// the run, as failed on such an answer, unless the step's data lists the code
-// in `completed_error_codes`. The write step lists `reread_failed` there: the
-// update WAS saved, only its re-read failed, so the run completes and hands
-// the `proposalId` on. Every other code of the write step, and every code of
-// the read step, ends the run failed: a failed read files no page snapshot.
-//
-// Three arms: C1 the write step's list; C2 the read and compose steps list
-// nothing; C3 each listed code is one the step's own instructions name.
-
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,30 +17,13 @@ const bridgeSteps = Object.values(parts).filter(
     node.url.endsWith(LLM_BRIDGE_PATH),
 );
 
-test("C1: the write step ends completed on reread_failed and on no other code", () => {
-  const node = parts.edit;
-  assert.ok(node, "the write step keeps its id");
-  assert.deepEqual(
-    node.data.completed_error_codes,
-    ["reread_failed"],
-    "the write step lists exactly reread_failed: the update was saved, only its re-read failed",
-  );
-  for (const code of ["call_failed", "page_editing_unsupported", "unsupported_post_type"]) {
-    assert.equal(
-      node.data.completed_error_codes.includes(code),
-      false,
-      `${code} ends the run failed`,
-    );
-  }
-});
-
 test("C2: the read step and the compose step list no completed code", () => {
   assert.deepEqual(
     bridgeSteps.map((node) => node.id).sort(),
-    ["compose_change", "edit", "read_page"],
-    "the flow has three model steps",
+    ["compose_change", "read_page"],
+    "the flow has two model steps",
   );
-  for (const node of bridgeSteps.filter((n) => n.id !== "edit")) {
+  for (const node of bridgeSteps) {
     assert.equal(
       "completed_error_codes" in node.data,
       false,
@@ -61,21 +32,32 @@ test("C2: the read step and the compose step list no completed code", () => {
   }
 });
 
-test("C3: each listed code is an error code the step's own instructions name", () => {
-  for (const node of bridgeSteps.filter((n) => "completed_error_codes" in n.data)) {
-    const codes = node.data.completed_error_codes;
-    assert.ok(Array.isArray(codes) && codes.length > 0, `${node.id} lists at least one code`);
-    for (const code of codes) {
-      assert.equal(typeof code, "string", `${node.id} lists codes as strings`);
-      assert.match(code, /^[a-z][a-z0-9_-]*$/, `${node.id} lists the code itself, not a sentence`);
-      assert.ok(
-        node.data.system.includes(`"code": "${code}"`),
-        `${node.id}'s instructions answer ${code} in an error result`,
-      );
-    }
-    assert.ok(
-      (node.outputs ?? []).some((output) => output.title === "error"),
-      `${node.id} declares the error output its listed codes arrive in`,
-    );
+test("only a boolean true confirms the save (the text true is tried at the extractor only)", () => {
+  const { edit, write_result_wrap: wrap, write_result: result } = parts;
+  assert.deepEqual(edit.outputs, [
+    { title: "success", type: "boolean", default: false },
+    { title: "message", type: "string", default: "" },
+  ]);
+  assert.equal(wrap.component_type, "PluginTemplateNode");
+  assert.equal(result.component_type, "PluginExtractNode");
+  assert.equal(result.llm_config, null);
+  const fallback = "The site did not confirm that it saved the change.";
+  assert.deepEqual(Object.fromEntries(result.outputs.map((o) => [o.title, o.default])),
+    { changes: [], proposalId: "", changeSetId: "", error: { code: "call_failed", message: fallback } });
+  const changes = [{ field: "title", before: "Old", after: "New`" }];
+  const proposalId = "wp-42-ab123456";
+  const defaults = Object.fromEntries(wrap.inputs.map(x => [x.title, x.default]));
+  const query = "{" + Object.entries(result.output_values).map(([k, v]) => `${k}: (${v})`).join(",") + "}";
+  for (const answer of [{ success: true }, { success: false, message: "Site `error`" },
+    { success: false }, { success: "true" }, {}]) {
+    const data = { ...defaults, changes, proposalId, ...answer };
+    const input = wrap.template.replace(/{#[\s\S]*?#}/g, "")
+      .replace(/{{ (\w+) \| tojson \| replace\('`', '\\\\u0060'\) }}/g, (_, key) =>
+        JSON.stringify(data[key]).replaceAll("`", "\\u0060"));
+    assert.ok(!input.includes("`"));
+    const actual = JSON.parse(execFileSync("jq", [query], { input, encoding: "utf8" }));
+    assert.deepEqual(actual, answer.success === true
+      ? { changes, proposalId, changeSetId: "", error: {} }
+      : { changes: [], proposalId: "", changeSetId: "", error: { code: "call_failed", message: answer.message || fallback } });
   }
 });
