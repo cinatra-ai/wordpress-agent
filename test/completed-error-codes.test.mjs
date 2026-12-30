@@ -32,7 +32,7 @@ test("C2: the read step and the compose step list no completed code", () => {
   }
 });
 
-test("only a boolean true confirms the save", () => {
+test("only a boolean true confirms the save (the text true is tried at the extractor only)", () => {
   const { edit, write_result_wrap: wrap, write_result: result } = parts;
   assert.deepEqual(edit.outputs, [
     { title: "success", type: "boolean", default: false },

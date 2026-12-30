@@ -101,16 +101,16 @@ const title = { post_id: 42, title: "Times" };
 const write = ["write", "", title];
 
 const cases = [
-  ["post id missing", { postId: undefined }, ...unread],
-  ["post id null", { postId: null }, ...unread],
-  ["post id empty", { postId: "" }, ...unread],
-  ["post id wrong type", { postId: 42 }, ...unread],
-  ["post id zero", { postId: "000" }, ...unread],
-  ["post id with a suffix", { postId: "42a" }, ...unread],
-  ["post id with a line break before", { postId: "\n42" }, ...unread],
-  ["post id with a line break after", { postId: "42\n" }, ...unread],
-  ["post id after another line", { postId: "invalid\n42" }, ...unread],
-  ["post id before another line", { postId: "42\ninvalid" }, ...unread],
+  ["post id missing", { postId: undefined, readPostId: undefined }, ...unread],
+  ["post id null", { postId: null, readPostId: null }, ...unread],
+  ["post id empty", { postId: "", readPostId: "" }, ...unread],
+  ["post id wrong type", { postId: 42, readPostId: 42 }, ...unread],
+  ["post id zero", { postId: "000", readPostId: "000" }, ...unread],
+  ["post id with a suffix", { postId: "42a", readPostId: "42a" }, ...unread],
+  ["post id with a line break before", { postId: "\n42", readPostId: "\n42" }, ...unread],
+  ["post id with a line break after", { postId: "42\n", readPostId: "42\n" }, ...unread],
+  ["post id after another line", { postId: "invalid\n42", readPostId: "invalid\n42" }, ...unread],
+  ["post id before another line", { postId: "42\ninvalid", readPostId: "42\ninvalid" }, ...unread],
   ["status with only a line break", { status: "\n" }, ...unread],
   ["content with a blank first line", { proposedFields: { ...unchanged, content: "\nTuesday" } }, "write", "",
     { post_id: 42, content: "\nTuesday" }],
@@ -127,11 +127,11 @@ const cases = [
   ["the read reports a message without a code", { error: { message: "Permission denied" } }, ...unread],
   ["the read reports a reason in another member", { error: { code: "", message: "", detail: "denied" } }, ...unread],
   ["missing read id", { readPostId: "" }, ...unread],
-  ["instance id missing", { instanceId: undefined }, ...unread],
-  ["instance id null", { instanceId: null }, ...unread],
-  ["instance id empty", { instanceId: "" }, ...unread],
-  ["instance id wrong type", { instanceId: 1 }, ...unread],
-  ["instance id present", { instanceId: "site" }, ...write],
+  ["instance id missing", { instanceId: undefined, readInstanceId: undefined }, ...unread],
+  ["instance id null", { instanceId: null, readInstanceId: null }, ...unread],
+  ["instance id empty", { instanceId: "", readInstanceId: "" }, ...unread],
+  ["instance id wrong type", { instanceId: 1, readInstanceId: 1 }, ...unread],
+  ["instance id present", { instanceId: "site", readInstanceId: "site" }, ...write],
   ["post type missing defaults to empty", { postType: undefined }, ...write],
   ["post type null", { postType: null }, ...unread],
   ["post type empty", { postType: "" }, ...write],
@@ -183,7 +183,7 @@ const cases = [
   ["content one byte above", { proposedFields: { content: limit + "x" } }, ...large],
   ["title changed with long content", { content: long }, ...write],
   ["instructions outside save", { instructions: long }, ...write],
-  ["instance id too long", { instanceId: long }, ...large],
+  ["instance id too long", { instanceId: long, readInstanceId: long }, ...large],
 ];
 
 for (const field of names) {
@@ -284,6 +284,9 @@ const CELLS = [
   ["postId", wrong, all5(unread)],
   ["instanceId", wrong, all5(unread)],
   ["cinatra_run_id", wrong, all5(unread)],
+  // Both sides of a compared pair alike, so that the compare cannot be what refuses.
+  ["postId+readPostId", wrong, all5(unread)],
+  ["instanceId+readInstanceId", wrong, all5(unread)],
   ["requestedType", wrong, [OK, OK, OK, unread, unread]],
   ["readPostId", wrong, all5(unread)],
   ["readInstanceId", wrong, all5(unread)],
@@ -319,9 +322,11 @@ test("every field the check reads, in every cell of the table", () => {
           // Another field changes nothing here, so the cell alone decides.
           input.proposedFields = { ...unchanged, [member]: value };
           if (value === undefined) delete input.proposedFields[member];
-        } else if (value !== undefined) input[member] = value;
-        else if (Object.hasOwn(defaults, member)) input[member] = defaults[member];
-        else delete input[member];
+        } else for (const name of member.split("+")) {
+          if (value !== undefined) input[name] = value;
+          else if (Object.hasOwn(defaults, name)) input[name] = defaults[name];
+          else delete input[name];
+        }
         rows.push([`${field} ${["missing", "null", "empty", "wrong type", "white space"][cell]} ${JSON.stringify(value)}`,
           JSON.stringify(input), expected[cell]]);
       }

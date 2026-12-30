@@ -478,18 +478,19 @@ function snapshot(content, after, overrides = {}) {
   return form;
 }
 
-test("a title change files the item under the new title, with the page's old title and edit address in it", () => {
+test("a title change files the item under the new title, with the page's old title and address in it", () => {
   const form = snapshot("", null, { proposedFields: { title: "New hours" } });
   assert.deepEqual(form.page, {
     title: "Hours", address: "https://example.org/hours/?day=1",
-    cmsAddress: "https://example.org/wp-admin/post.php?post=42&action=edit",
+    cmsAddress: null,
   });
   assert.deepEqual(form.excerpts, [
     { region: "title", position: 0, kind: "heading", level: 1, published: "Hours", proposed: "New hours" },
   ]);
   assert.deepEqual(snapshot("a", "b", { address: "", title: " " }).page,
     { title: "42", address: null, cmsAddress: null });
-  assert.equal(snapshot("a", "b", { address: "http://example.org/" }).page.cmsAddress, null);
+  // The read answers no edit address, so none is filed: none is derived from the public address.
+  assert.equal(snapshot("a", "b", { address: "https://example.org/blog/hours/" }).page.cmsAddress, null);
 });
 
 function body(before, after) {
