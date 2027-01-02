@@ -14,6 +14,8 @@ The agent cannot empty a field. It refuses incomplete reads, hidden text and inv
 
 If `changes` is empty, check `error.code`. A failure can report `unsupported_post_type`, `page_editing_unsupported`, `post_id_unsupported`, `proposal_refused` or `call_failed`. Without an error, nothing changed.
 
+**Run scenario.** `test/run-scenario.json` is a made-up run of this agent: its start values, what a person answers, what each step gets back and the one call that goes to the site. Cinatra's checks can run the whole flow with it, and it is not part of the published package.
+
 **Development.** Start the local stack with `docker compose --profile wordpress up -d`. The agent uses port 3021. Set `WP_CONTENT_EDITOR_A2A_URL` in `.env.local` to override the URL.
 
 ## Works with
