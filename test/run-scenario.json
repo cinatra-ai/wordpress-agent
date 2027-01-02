@@ -1,0 +1,48 @@
+{
+  "start": {
+    "instanceId": "example-site",
+    "postId": "42",
+    "instructions": "Change the title to Summer opening hours."
+  },
+  "answers": ["Looks right.", "Allow."],
+  "steps": {
+    "read_page": {
+      "answer": {
+        "postId": "42",
+        "instanceId": "example-site",
+        "postType": "post",
+        "title": "Opening hours",
+        "content": "<p>We open at nine.</p>",
+        "excerpt": "When we are open.",
+        "status": "publish",
+        "address": "https://site.example.com/opening-hours",
+        "missingFields": [],
+        "error": {}
+      }
+    },
+    "compose_change": {
+      "answer": {
+        "proposedFields": { "title": "Summer opening hours", "content": null, "excerpt": null }
+      }
+    },
+    "file_page": {
+      "tool": "artifact_materialize",
+      "answer": {
+        "artifacts": [{ "artifactId": "example-page", "representationRevisionId": "example-revision" }],
+        "reviewTargets": "[{\"artifactId\": \"example-page\", \"representationRevisionId\": \"example-revision\"}]"
+      }
+    }
+  },
+  "outsideCalls": [
+    {
+      "step": "edit",
+      "tool": "wordpress_site_tool_write",
+      "input": {
+        "instanceId": "example-site",
+        "toolName": "ewpa/update-post",
+        "argsJson": { "post_id": 42, "title": "Summer opening hours" }
+      },
+      "answer": { "success": true, "message": "" }
+    }
+  ]
+}
